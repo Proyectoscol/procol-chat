@@ -19,24 +19,13 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
     # "Hoy" tiene que decidirse en la zona del consultorio, no en la del
     # servidor -- Date.current/for_day usan Time.zone (UTC por defecto), lo
     # que recorta o adelanta la agenda unas horas en America/Bogota. ?date
-    # opcional reusa este mismo endpoint para "siguiente dia con citas" (ver
-    # #next_agenda_date) en vez de duplicar el include/serialize de arriba.
+    # opcional reusa este mismo endpoint para la navegacion dia-a-dia del
+    # frontend (ver CalendarioAgendaPage.vue#goToPreviousDay/goToNextDay).
     appointments = Current.account.calendario_appointments
                           .includes({ contact: :payer }, :professional, :service)
                           .where(starts_at: agenda_date.all_day)
                           .order(:starts_at)
     render json: appointments.map { |appointment| serialize(appointment) }
-  end
-
-  # El dia habil (lunes a viernes) mas proximo, estrictamente despues de hoy,
-  # que tiene al menos una cita -- salta sabados/domingos aunque tengan citas
-  # agendadas. nil si no hay ninguna cita futura en dia habil.
-  def next_agenda_date
-    next_appointment = Current.account.calendario_appointments
-                              .where('starts_at > ?', agenda_zone.now.end_of_day)
-                              .order(:starts_at)
-                              .find { |appointment| appointment.starts_at.in_time_zone(agenda_zone).on_weekday? }
-    render json: { date: next_appointment&.starts_at&.in_time_zone(agenda_zone)&.to_date }
   end
 
   def create
@@ -56,6 +45,20 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
     render json: serialize(@appointment)
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record.errors.full_messages.join(', ') }, status: :unprocessable_entity
+  end
+
+  # Borrado definitivo (distinto de cancelar) -- pedido explicito del
+  # usuario para corregir citas duplicadas por error humano: nunca manda
+  # ninguna notificacion al paciente, a diferencia de cancelar (que si
+  # dispara el mensaje de cancelacion). Pensado para agendas recien
+  # implementadas donde todavia se dan estos errores.
+  def destroy
+    appointment = Current.account.calendario_appointments.find(params[:id])
+    ActiveRecord::Base.transaction do
+      Calendario::AppointmentTriggerFiring.where(appointment_id: appointment.id).delete_all
+      appointment.destroy!
+    end
+    head :no_content
   end
 
   private

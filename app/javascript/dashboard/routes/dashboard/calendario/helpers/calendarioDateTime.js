@@ -67,6 +67,21 @@ export const hourInColombia = isoString => {
   return hour === 24 ? 0 : hour;
 };
 
+// Suma/resta dias de calendario a un "YYYY-MM-DD" (sin hora, sin zona) --
+// para la navegacion dia-a-dia de Agenda de hoy (CalendarioAgendaPage). Usa
+// el mismo anclaje a mediodia UTC que anchorDateOnly para que sumar/restar
+// dias en UTC nunca cruce al dia calendario equivocado al formatear de
+// vuelta, y lee los componentes con getUTC* (no locale-dependientes) para
+// reconstruir el string.
+export const shiftDateKey = (dateKey, deltaDays) => {
+  const anchored = anchorDateOnly(dateKey);
+  anchored.setUTCDate(anchored.getUTCDate() + deltaDays);
+  const y = anchored.getUTCFullYear();
+  const m = String(anchored.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(anchored.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 // "YYYY-MM-DD" de un instante ISO, expresado en hora de Bogota -- para
 // comparar un Appointment#starts_at contra un OpenDay#date (ya un string
 // "YYYY-MM-DD" literal).

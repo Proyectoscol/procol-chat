@@ -16,6 +16,7 @@ export const state = {
     isFetchingByCreatedRange: false,
     isCreating: false,
     isUpdating: false,
+    isDeleting: false,
   },
 };
 
@@ -72,14 +73,6 @@ export const actions = {
     }
   },
 
-  // No toca agendaRecords -- solo responde "cual es la proxima fecha con
-  // citas" para que la pagina decida si hay a donde saltar antes de pedir
-  // esa agenda (ver CalendarioAgendaPage.vue#goToNextAgendaDay).
-  getNextAgendaDate: async () => {
-    const response = await CalendarioAppointmentsAPI.getNextAgendaDate();
-    return response.data.date;
-  },
-
   getByContact: async ({ commit }, contactId) => {
     commit('setUIFlags', { isFetchingByContact: true });
     try {
@@ -125,6 +118,16 @@ export const actions = {
       commit('setUIFlags', { isUpdating: false });
     }
   },
+
+  delete: async ({ commit }, id) => {
+    commit('setUIFlags', { isDeleting: true });
+    try {
+      await CalendarioAppointmentsAPI.delete(id);
+      commit('removeAppointment', id);
+    } finally {
+      commit('setUIFlags', { isDeleting: false });
+    }
+  },
 };
 
 export const mutations = {
@@ -145,6 +148,15 @@ export const mutations = {
     );
     _state.contactRecords = _state.contactRecords.map(record =>
       record.id === data.id ? data : record
+    );
+  },
+  removeAppointment(_state, id) {
+    _state.records = _state.records.filter(record => record.id !== id);
+    _state.agendaRecords = _state.agendaRecords.filter(
+      record => record.id !== id
+    );
+    _state.contactRecords = _state.contactRecords.filter(
+      record => record.id !== id
     );
   },
   setAgendaAppointments(_state, data) {

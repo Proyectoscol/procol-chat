@@ -15,11 +15,11 @@ class Calendario::AppointmentsPolicy < ApplicationPolicy
     index?
   end
 
-  def agenda?
+  def destroy?
     index?
   end
 
-  def next_agenda_date?
+  def agenda?
     index?
   end
 end

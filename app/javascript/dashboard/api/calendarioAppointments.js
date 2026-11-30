@@ -26,10 +26,6 @@ class CalendarioAppointmentsAPI extends ApiClient {
     return axios.get(`${this.url}/agenda`, { params: { date } });
   }
 
-  getNextAgendaDate() {
-    return axios.get(`${this.url}/next_agenda_date`);
-  }
-
   getByContact(contactId) {
     return axios.get(this.url, { params: { contact_id: contactId } });
   }

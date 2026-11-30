@@ -17,6 +17,7 @@ import {
   dateKeyInColombia,
   formatDateOnlyEs,
   formatInstantTimeEs,
+  shiftDateKey,
 } from '../helpers/calendarioDateTime';
 import {
   GRID_COLUMNS_CLASS,
@@ -100,27 +101,23 @@ const filteredAppointments = computed(() =>
   appointments.value.filter(matchesFilters)
 );
 
-// null = viendo hoy. Un string "YYYY-MM-DD" cuando se salto a "Siguiente
-// dia con citas" (ver goToNextAgendaDay) -- se manda tal cual a la API
-// (ver Api::V1::Accounts::Calendario::AppointmentsController#agenda_date),
+// Siempre un "YYYY-MM-DD" concreto (nunca null) -- pedido explicito del
+// usuario: navegacion dia calendario por dia calendario (no "siguiente dia
+// HABIL con citas" de antes), con hoy como default al entrar. Se manda tal
+// cual a la API (ver Api::V1::Accounts::Calendario::AppointmentsController#agenda_date),
 // nunca se reconstruye como Date en el navegador para no arriesgar un
 // corrimiento de zona horaria.
-const viewedDate = ref(null);
-const isLoadingNextDay = ref(false);
-
 const todayKey = () => dateKeyInColombia(new Date().toISOString());
-const isViewingToday = computed(
-  () => !viewedDate.value || viewedDate.value === todayKey()
-);
-const viewedDateLabel = computed(() => {
-  if (!viewedDate.value) return null;
-  return formatDateOnlyEs(viewedDate.value, {
+const viewedDate = ref(todayKey());
+const isViewingToday = computed(() => viewedDate.value === todayKey());
+const viewedDateLabel = computed(() =>
+  formatDateOnlyEs(viewedDate.value, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-  });
-});
+  })
+);
 
 const windowLabel = timeWindow =>
   t(`CALENDARIO.SCHEDULES.TIME_WINDOW.${timeWindow.toUpperCase()}`);
@@ -130,7 +127,7 @@ const windowLabel = timeWindow =>
 // nombre del profesional en esta pagina, igual que ya se ve al lado de la
 // fecha en Agendas (CalendarioSchedulesPage).
 const openDayNotesByProfessional = computed(() => {
-  const activeDate = viewedDate.value || todayKey();
+  const activeDate = viewedDate.value;
   const notesByProfessional = new Map();
   openDays.value
     .filter(openDay => openDay.date === activeDate && openDay.notes)
@@ -233,39 +230,44 @@ const statusLabel = status =>
 // nombres de contacto/servicio son datos del usuario (no de este codigo)
 // y van directo a innerHTML de la ventana nueva.
 const printAgenda = () => {
-  const dateLabel = isViewingToday.value
-    ? formatDateOnlyEs(todayKey(), {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : viewedDateLabel.value;
+  const dateLabel = viewedDateLabel.value;
 
+  // Un <section> por profesional con salto de pagina forzado DESPUES de
+  // cada uno (salvo el ultimo) -- antes solo se evitaba partir una tabla a
+  // la mitad (page-break-inside/after: avoid), pero eso no garantiza que
+  // cada profesional empiece en una pagina nueva si su tabla es corta.
+  // Pedido explicito del usuario: "1 pagina por profesional".
   const sections = groupedByProfessional.value
     .map(
-      group => `
-        <h2>${escapeHtml(group.professionalName)}</h2>
-        <table>
-          <thead>
-            <tr><th>Hora</th><th>Paciente</th><th>Servicio</th><th>Entidad</th><th>Estado</th></tr>
-          </thead>
-          <tbody>
-            ${group.appointments
-              .map(
-                appointment => `
-                  <tr>
-                    <td>${formatInstantTimeEs(appointment.starts_at)}</td>
-                    <td>${escapeHtml(appointment.contact_name)}</td>
-                    <td>${escapeHtml(appointment.service_name)}</td>
-                    <td>${escapeHtml(appointment.payer_name)}</td>
-                    <td>${escapeHtml(statusLabel(appointment.status))}</td>
-                  </tr>
-                `
-              )
-              .join('')}
-          </tbody>
-        </table>
+      (group, index) => `
+        <section class="professional-section"${index > 0 ? ' style="page-break-before: always;"' : ''}>
+          <h2>${escapeHtml(group.professionalName)}</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Hora</th><th>Paciente</th><th>Documento</th><th>Teléfono</th>
+                <th>Servicio</th><th>Entidad</th><th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${group.appointments
+                .map(
+                  appointment => `
+                    <tr>
+                      <td>${formatInstantTimeEs(appointment.starts_at)}</td>
+                      <td>${escapeHtml(appointment.contact_name)}</td>
+                      <td>${escapeHtml(appointment.contact_identifier)}</td>
+                      <td>${escapeHtml(appointment.contact_phone_number)}</td>
+                      <td>${escapeHtml(appointment.service_name)}</td>
+                      <td>${escapeHtml(appointment.payer_name)}</td>
+                      <td>${escapeHtml(statusLabel(appointment.status))}</td>
+                    </tr>
+                  `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </section>
       `
     )
     .join('');
@@ -387,27 +389,22 @@ const fetchAgenda = async () => {
 };
 const refresh = fetchAgenda;
 
-const goToNextAgendaDay = async () => {
-  isLoadingNextDay.value = true;
-  try {
-    const nextDate = await store.dispatch(
-      'calendarioAppointments/getNextAgendaDate'
-    );
-    if (!nextDate) {
-      useAlert(t('CALENDARIO.AGENDA.NO_FUTURE_APPOINTMENTS'));
-      return;
-    }
-    viewedDate.value = nextDate;
-    await fetchAgenda();
-  } catch (error) {
-    useAlert(t('CALENDARIO.AGENDA.FETCH_ERROR'));
-  } finally {
-    isLoadingNextDay.value = false;
-  }
+// Navegacion dia calendario por dia calendario (pedido explicito del
+// usuario, reemplaza el viejo "siguiente dia HABIL con citas") -- shiftDateKey
+// hace la aritmetica en UTC sobre el string "YYYY-MM-DD", nunca reconstruye
+// una fecha local que pueda cruzar al dia equivocado.
+const goToPreviousDay = async () => {
+  viewedDate.value = shiftDateKey(viewedDate.value, -1);
+  await fetchAgenda();
+};
+
+const goToNextDay = async () => {
+  viewedDate.value = shiftDateKey(viewedDate.value, 1);
+  await fetchAgenda();
 };
 
 const goToToday = async () => {
-  viewedDate.value = null;
+  viewedDate.value = todayKey();
   await fetchAgenda();
 };
 
@@ -458,34 +455,37 @@ onMounted(async () => {
   </div>
   <div v-else class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <p v-if="isViewingToday" class="text-sm text-n-slate-11">
-        {{ t('CALENDARIO.AGENDA.DESCRIPTION') }}
-      </p>
-      <p
-        v-else
-        class="text-sm font-semibold text-n-slate-12 bg-n-amber-3 border border-n-amber-6 rounded-lg px-3 py-1.5"
-      >
-        {{ t('CALENDARIO.AGENDA.VIEWING_DATE', { date: viewedDateLabel }) }}
-      </p>
-      <div class="flex items-center gap-2">
-        <Button
-          v-if="!isViewingToday"
-          faded
-          slate
-          sm
-          :label="t('CALENDARIO.AGENDA.BACK_TO_TODAY')"
-          @click="goToToday"
+      <div class="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          class="i-lucide-chevron-left size-5 text-n-slate-11 hover:text-n-slate-12 shrink-0"
+          :title="t('CALENDARIO.AGENDA.PREVIOUS_DAY_TOOLTIP')"
+          @click="goToPreviousDay"
         />
-        <Button
-          v-if="isViewingToday"
-          faded
-          slate
-          sm
-          :is-loading="isLoadingNextDay"
-          :label="t('CALENDARIO.AGENDA.NEXT_DAY_BUTTON')"
-          @click="goToNextAgendaDay"
+        <p v-if="isViewingToday" class="text-sm text-n-slate-11">
+          {{ t('CALENDARIO.AGENDA.DESCRIPTION') }}
+        </p>
+        <p
+          v-else
+          class="text-lg font-bold text-n-slate-12 bg-n-amber-3 border border-n-amber-6 rounded-lg px-3 py-1.5 capitalize truncate"
+        >
+          {{ viewedDateLabel }}
+        </p>
+        <button
+          type="button"
+          class="i-lucide-chevron-right size-5 text-n-slate-11 hover:text-n-slate-12 shrink-0"
+          :title="t('CALENDARIO.AGENDA.NEXT_DAY_TOOLTIP')"
+          @click="goToNextDay"
         />
       </div>
+      <Button
+        v-if="!isViewingToday"
+        faded
+        slate
+        sm
+        :label="t('CALENDARIO.AGENDA.BACK_TO_TODAY')"
+        @click="goToToday"
+      />
     </div>
     <div class="flex justify-end">
       <Button

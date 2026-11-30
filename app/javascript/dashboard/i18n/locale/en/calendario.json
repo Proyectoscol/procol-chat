@@ -107,8 +107,8 @@
     },
     "AGENDA": {
       "DESCRIPTION": "Today's appointments.",
-      "EMPTY": "No appointments scheduled for today.",
-      "FETCH_ERROR": "Could not load today's agenda.",
+      "EMPTY": "No appointments scheduled for this day.",
+      "FETCH_ERROR": "Could not load the agenda.",
       "FILTERS": {
         "SPECIALTY_LABEL": "Specialty",
         "PROFESSIONAL_LABEL": "Professional"
@@ -121,12 +121,11 @@
         "STATUS": "Status",
         "ACTIONS": "Actions"
       },
-      "VIEWING_DATE": "Viewing: {date}",
-      "BACK_TO_TODAY": "Back to today",
-      "NEXT_DAY_BUTTON": "Next business day with appointments",
       "PRINT_BUTTON": "Print",
-      "NOW_LINE_LABEL": "Now",
-      "NO_FUTURE_APPOINTMENTS": "There are no appointments scheduled on any future date."
+      "BACK_TO_TODAY": "Back to today",
+      "PREVIOUS_DAY_TOOLTIP": "Previous day",
+      "NEXT_DAY_TOOLTIP": "Next day",
+      "NOW_LINE_LABEL": "Now"
     },
     "CALENDAR": {
       "FETCH_ERROR": "Could not load the calendar.",
@@ -635,6 +634,7 @@
           "ON_RESCHEDULE": "The appointment date/time is rescheduled"
         },
         "TARGET_STATUS_LABEL": "New status",
+        "TARGET_STATUS_BEFORE_START_LABEL": "Only if current status is (optional)",
         "TARGET_STATUS_PLACEHOLDER": "Select the status",
         "OFFSET_MINUTES_LABEL": "Minutes before the appointment",
         "DELAY_MINUTES_LABEL": "Minutes after the status change (optional)",
@@ -729,6 +729,7 @@
           "LOOKUP_APPOINTMENT": "Look up existing appointment",
           "PERFORM_CANCELLATION": "Cancel appointment (action)",
           "REQUEST_RESCHEDULE": "Request reschedule (action)",
+          "ACKNOWLEDGE_RESCHEDULE": "Accept schedule change (action)",
           "HANDOFF": "Hand off to reception (action)",
           "NOTIFY": "Informational message (action, no reply expected)"
         },

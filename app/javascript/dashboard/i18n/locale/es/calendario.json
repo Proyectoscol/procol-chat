@@ -107,8 +107,8 @@
     },
     "AGENDA": {
       "DESCRIPTION": "Citas de hoy.",
-      "EMPTY": "No hay citas programadas para hoy.",
-      "FETCH_ERROR": "No se pudo cargar la agenda de hoy.",
+      "EMPTY": "No hay citas programadas para este día.",
+      "FETCH_ERROR": "No se pudo cargar la agenda.",
       "FILTERS": {
         "SPECIALTY_LABEL": "Especialidad",
         "PROFESSIONAL_LABEL": "Profesional"
@@ -121,11 +121,11 @@
         "STATUS": "Estado",
         "ACTIONS": "Acciones"
       },
-      "VIEWING_DATE": "Viendo: {date}",
+      "PRINT_BUTTON": "Imprimir",
       "BACK_TO_TODAY": "Volver a hoy",
-      "NEXT_DAY_BUTTON": "Siguiente día hábil",
-      "NOW_LINE_LABEL": "Ahora",
-      "NO_FUTURE_APPOINTMENTS": "No hay citas programadas en ninguna fecha futura."
+      "PREVIOUS_DAY_TOOLTIP": "Día anterior",
+      "NEXT_DAY_TOOLTIP": "Día siguiente",
+      "NOW_LINE_LABEL": "Ahora"
     },
     "CALENDAR": {
       "FETCH_ERROR": "No se pudo cargar el calendario.",
@@ -634,6 +634,7 @@
           "ON_RESCHEDULE": "Se reagenda la fecha/hora de la cita"
         },
         "TARGET_STATUS_LABEL": "Nuevo estado",
+        "TARGET_STATUS_BEFORE_START_LABEL": "Solo si el estado actual es (opcional)",
         "TARGET_STATUS_PLACEHOLDER": "Selecciona el estado",
         "OFFSET_MINUTES_LABEL": "Minutos antes de la cita",
         "DELAY_MINUTES_LABEL": "Minutos después del cambio de estado (opcional)",
@@ -728,6 +729,7 @@
           "LOOKUP_APPOINTMENT": "Consultar cita existente",
           "PERFORM_CANCELLATION": "Cancelar cita (acción)",
           "REQUEST_RESCHEDULE": "Solicitar reagendamiento (acción)",
+          "ACKNOWLEDGE_RESCHEDULE": "Aceptar cambio de horario (acción)",
           "HANDOFF": "Transferir a recepción (acción)",
           "NOTIFY": "Mensaje informativo (acción, no espera respuesta)"
         },
