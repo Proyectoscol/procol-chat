@@ -535,39 +535,6 @@ const rawMenuItems = computed(() => {
       ],
     },
     {
-      name: 'Reports',
-      label: t('SIDEBAR.REPORTS'),
-      icon: 'i-lucide-chart-spline',
-      children: [
-        {
-          name: 'Report Overview',
-          label: t('SIDEBAR.REPORTS_OVERVIEW'),
-          to: accountScopedRoute('account_overview_reports'),
-        },
-        {
-          name: 'Report Conversation',
-          label: t('SIDEBAR.REPORTS_CONVERSATION'),
-          to: accountScopedRoute('conversation_reports'),
-        },
-        ...reportRoutes.value,
-        {
-          name: 'Reports CSAT',
-          label: t('SIDEBAR.CSAT'),
-          to: accountScopedRoute('csat_reports'),
-        },
-        {
-          name: 'Reports SLA',
-          label: t('SIDEBAR.REPORTS_SLA'),
-          to: accountScopedRoute('sla_reports'),
-        },
-        {
-          name: 'Reports Bot',
-          label: t('SIDEBAR.REPORTS_BOT'),
-          to: accountScopedRoute('bot_reports'),
-        },
-      ],
-    },
-    {
       name: 'Campaigns',
       label: t('SIDEBAR.CAMPAIGNS'),
       icon: 'i-lucide-megaphone',
@@ -613,55 +580,6 @@ const rawMenuItems = computed(() => {
           name: 'Stats',
           label: t('SIDEBAR.CALENDARIO.STATS'),
           to: accountScopedRoute('calendario_stats_index'),
-        },
-      ],
-    },
-    {
-      name: 'Ips',
-      label: t('SIDEBAR.IPS.TITLE'),
-      icon: 'i-lucide-building-2',
-      children: [
-        {
-          name: 'Ips Specialties',
-          label: t('SIDEBAR.IPS.SPECIALTIES'),
-          to: accountScopedRoute('ips_specialties_index'),
-        },
-        {
-          name: 'Ips Professionals',
-          label: t('SIDEBAR.IPS.PROFESSIONALS'),
-          to: accountScopedRoute('ips_professionals_index'),
-        },
-        {
-          name: 'Ips Services',
-          label: t('SIDEBAR.IPS.SERVICES'),
-          to: accountScopedRoute('ips_services_index'),
-        },
-        {
-          name: 'Ips Payers',
-          label: t('SIDEBAR.IPS.PAYERS'),
-          to: accountScopedRoute('ips_payers_index'),
-        },
-      ],
-    },
-    {
-      name: 'Mensajeria',
-      label: t('SIDEBAR.MENSAJERIA.TITLE'),
-      icon: 'i-lucide-send',
-      children: [
-        {
-          name: 'Mensajeria Notifications',
-          label: t('SIDEBAR.MENSAJERIA.NOTIFICATIONS'),
-          to: accountScopedRoute('mensajeria_notifications_index'),
-        },
-        {
-          name: 'Mensajeria Welcome Bot',
-          label: t('SIDEBAR.MENSAJERIA.WELCOME_BOT'),
-          to: accountScopedRoute('mensajeria_welcome_bot_flows_index'),
-        },
-        {
-          name: 'Mensajeria Templates',
-          label: t('SIDEBAR.MENSAJERIA.TEMPLATES'),
-          to: accountScopedRoute('mensajeria_message_templates_index'),
         },
       ],
     },
@@ -722,6 +640,93 @@ const rawMenuItems = computed(() => {
           label: t('SIDEBAR.ACCOUNT_SETTINGS'),
           icon: 'i-lucide-briefcase',
           to: accountScopedRoute('general_settings_index'),
+        },
+        // Reports/Ips/Mensajeria viven como sub-grupos de Configuracion en
+        // vez de entradas de primer nivel en el menu -- pedido explicito
+        // del usuario: "mueve todo /settings/mensajeria/, /reports/ y
+        // /settings/ips/ a /settings" (las tres ya vivian bajo esa misma
+        // ruta de settings.routes.js, esto solo las reubica en el menu).
+        {
+          name: 'Reports',
+          label: t('SIDEBAR.REPORTS'),
+          icon: 'i-lucide-chart-spline',
+          children: [
+            {
+              name: 'Report Overview',
+              label: t('SIDEBAR.REPORTS_OVERVIEW'),
+              to: accountScopedRoute('account_overview_reports'),
+            },
+            {
+              name: 'Report Conversation',
+              label: t('SIDEBAR.REPORTS_CONVERSATION'),
+              to: accountScopedRoute('conversation_reports'),
+            },
+            ...reportRoutes.value,
+            {
+              name: 'Reports CSAT',
+              label: t('SIDEBAR.CSAT'),
+              to: accountScopedRoute('csat_reports'),
+            },
+            {
+              name: 'Reports SLA',
+              label: t('SIDEBAR.REPORTS_SLA'),
+              to: accountScopedRoute('sla_reports'),
+            },
+            {
+              name: 'Reports Bot',
+              label: t('SIDEBAR.REPORTS_BOT'),
+              to: accountScopedRoute('bot_reports'),
+            },
+          ],
+        },
+        {
+          name: 'Ips',
+          label: t('SIDEBAR.IPS.TITLE'),
+          icon: 'i-lucide-building-2',
+          children: [
+            {
+              name: 'Ips Specialties',
+              label: t('SIDEBAR.IPS.SPECIALTIES'),
+              to: accountScopedRoute('ips_specialties_index'),
+            },
+            {
+              name: 'Ips Professionals',
+              label: t('SIDEBAR.IPS.PROFESSIONALS'),
+              to: accountScopedRoute('ips_professionals_index'),
+            },
+            {
+              name: 'Ips Services',
+              label: t('SIDEBAR.IPS.SERVICES'),
+              to: accountScopedRoute('ips_services_index'),
+            },
+            {
+              name: 'Ips Payers',
+              label: t('SIDEBAR.IPS.PAYERS'),
+              to: accountScopedRoute('ips_payers_index'),
+            },
+          ],
+        },
+        {
+          name: 'Mensajeria',
+          label: t('SIDEBAR.MENSAJERIA.TITLE'),
+          icon: 'i-lucide-send',
+          children: [
+            {
+              name: 'Mensajeria Notifications',
+              label: t('SIDEBAR.MENSAJERIA.NOTIFICATIONS'),
+              to: accountScopedRoute('mensajeria_notifications_index'),
+            },
+            {
+              name: 'Mensajeria Welcome Bot',
+              label: t('SIDEBAR.MENSAJERIA.WELCOME_BOT'),
+              to: accountScopedRoute('mensajeria_welcome_bot_flows_index'),
+            },
+            {
+              name: 'Mensajeria Templates',
+              label: t('SIDEBAR.MENSAJERIA.TEMPLATES'),
+              to: accountScopedRoute('mensajeria_message_templates_index'),
+            },
+          ],
         },
         // {
         //   name: 'Settings Captain',
