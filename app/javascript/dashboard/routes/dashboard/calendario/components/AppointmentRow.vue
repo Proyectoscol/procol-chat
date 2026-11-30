@@ -140,7 +140,10 @@ const canReschedule = computed(() => props.appointment.status !== 'attended');
       plano normal (siempre nitido) y el <select> real queda invisible
       encima, ocupando toda la celda, para seguir abriendo las opciones
       nativas al hacer clic. -->
-      <span class="truncate pointer-events-none">{{ statusLabel }}</span>
+      <span class="flex-1 truncate pointer-events-none">{{ statusLabel }}</span>
+      <span
+        class="i-lucide-chevron-down size-3 text-n-slate-10 shrink-0 pointer-events-none"
+      />
       <select
         :value="appointment.status"
         :disabled="updating"

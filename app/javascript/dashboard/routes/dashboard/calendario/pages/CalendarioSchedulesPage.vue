@@ -468,6 +468,7 @@ const confirmDelete = async () => {
       'calendarioAppointments/delete',
       deletingAppointment.value.id
     );
+    useAlert(t('CALENDARIO.APPOINTMENTS.DELETE_SUCCESS'));
   } catch (error) {
     useAlert(
       error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.DELETE_ERROR')
@@ -626,6 +627,7 @@ const setStatus = async (appointment, status) => {
       id: appointment.id,
       status,
     });
+    useAlert(t('CALENDARIO.APPOINTMENTS.UPDATE_SUCCESS'));
   } catch (error) {
     useAlert(
       error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.UPDATE_ERROR')

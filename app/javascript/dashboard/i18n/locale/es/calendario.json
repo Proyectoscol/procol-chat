@@ -147,7 +147,17 @@
       "EMPTY": "No hay próximas citas.",
       "FETCH_ERROR": "No se pudieron cargar las citas.",
       "UPDATE_ERROR": "No se pudo actualizar la cita.",
+      "UPDATE_SUCCESS": "Estado de la cita actualizado",
       "QUICK_BOOK_AFTER_TOOLTIP": "Agendar cita después de esta (mismo profesional)",
+      "DELETE_BUTTON": "Eliminar permanentemente",
+      "DELETE_ERROR": "No se pudo eliminar la cita.",
+      "DELETE_SUCCESS": "Cita eliminada",
+      "DELETE_CONFIRM": {
+        "TITLE": "¿Eliminar esta cita?",
+        "MESSAGE": "Esto elimina la cita de forma permanente. No se envía ninguna notificación al paciente. Esto es diferente de Cancelar, que conserva la cita y notifica al paciente.",
+        "CONFIRM": "Sí, eliminar permanentemente",
+        "CANCEL": "No, conservarla"
+      },
       "TABLE": {
         "HOUR": "Hora",
         "WHEN": "Cuándo",
@@ -334,6 +344,7 @@
         "SORT_SERVICE": "Servicio (A-Z)"
       },
       "DELETE_ERROR": "No se pudo quitar de la lista de espera",
+      "DELETE_SUCCESS": "Quitado de la lista de espera",
       "DELETE_CONFIRM": {
         "TITLE": "Quitar de la lista de espera",
         "MESSAGE": "Este contacto se quitará de la lista de espera.",

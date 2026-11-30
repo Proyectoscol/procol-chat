@@ -150,6 +150,7 @@ const confirmDeletion = async () => {
       'calendarioWaitlistEntries/delete',
       removingEntry.value.id
     );
+    useAlert(t('CALENDARIO.WAITLIST.DELETE_SUCCESS'));
   } catch (error) {
     useAlert(t('CALENDARIO.WAITLIST.DELETE_ERROR'));
   } finally {
@@ -537,12 +538,12 @@ defineExpose({ fetchEntries });
               </span>
               <span
                 v-if="entry.origin === 'cancellation'"
-                class="text-[10px] font-semibold text-n-amber-11 shrink-0"
+                class="font-semibold text-n-amber-11 shrink-0"
                 >{{ t('CALENDARIO.WAITLIST.ORIGIN_CANCELLATION_BADGE') }}</span
               >
               <span
                 v-tooltip.top="daysWaitingLabel(entry)"
-                class="text-[11px] text-n-slate-10 tabular-nums shrink-0"
+                class="text-n-slate-10 tabular-nums shrink-0"
               >
                 {{
                   t('CALENDARIO.WAITLIST.DAYS_WAITING_SHORT', {
@@ -563,9 +564,7 @@ defineExpose({ fetchEntries });
             </div>
 
             <!-- Linea 2: telefono, entidad, servicio, profesional -->
-            <div
-              class="flex items-center gap-1 text-[11px] text-n-slate-11 truncate"
-            >
+            <div class="flex items-center gap-1 text-n-slate-11 truncate">
               <span v-if="entry.contact_phone_number" class="shrink-0">{{
                 entry.contact_phone_number
               }}</span>
@@ -588,14 +587,14 @@ defineExpose({ fetchEntries });
               <span
                 v-if="entry.notes"
                 :title="entry.notes"
-                class="text-[11px] text-n-slate-10 truncate flex-1 min-w-0"
+                class="text-n-slate-10 truncate flex-1 min-w-0"
               >
                 {{ entry.notes }}
               </span>
               <span v-else class="flex-1" />
               <button
                 type="button"
-                class="rounded-none h-5 px-2 border border-n-slate-5 bg-n-brand text-white text-[11px] font-medium hover:brightness-110 shrink-0"
+                class="rounded-none h-6 px-2 border border-n-slate-5 bg-n-brand text-white font-medium hover:brightness-110 shrink-0"
                 @click="book(entry)"
               >
                 {{ t('CALENDARIO.WAITLIST.BOOK_BUTTON') }}

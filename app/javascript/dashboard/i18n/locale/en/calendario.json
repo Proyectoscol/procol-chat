@@ -148,9 +148,11 @@
       "EMPTY": "No upcoming appointments.",
       "FETCH_ERROR": "Could not load appointments.",
       "UPDATE_ERROR": "Could not update the appointment.",
+      "UPDATE_SUCCESS": "Appointment status updated",
       "QUICK_BOOK_AFTER_TOOLTIP": "Book an appointment right after this one (same professional)",
       "DELETE_BUTTON": "Delete permanently",
       "DELETE_ERROR": "Could not delete the appointment.",
+      "DELETE_SUCCESS": "Appointment deleted",
       "DELETE_CONFIRM": {
         "TITLE": "Delete this appointment?",
         "MESSAGE": "This permanently deletes the appointment. No notification is sent to the patient. This is different from Cancel, which keeps the appointment and notifies the patient.",
@@ -343,6 +345,7 @@
         "SORT_SERVICE": "Service (A-Z)"
       },
       "DELETE_ERROR": "Could not remove from the waitlist",
+      "DELETE_SUCCESS": "Removed from the waitlist",
       "DELETE_CONFIRM": {
         "TITLE": "Remove from the waitlist",
         "MESSAGE": "This contact will be removed from the waitlist.",
