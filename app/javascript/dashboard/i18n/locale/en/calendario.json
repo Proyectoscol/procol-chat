@@ -299,8 +299,8 @@
         "PAYER_LABEL": "Insurer"
       },
       "TIME_WINDOW": {
-        "MORNING": "Morning",
-        "AFTERNOON": "Afternoon",
+        "MORNING": "In the morning",
+        "AFTERNOON": "In the afternoon",
         "FULL_DAY": "Full day"
       },
       "OPEN_MULTIPLE": {
@@ -322,16 +322,6 @@
       "TITLE": "Waitlist",
       "OPEN_BUTTON": "Waitlist",
       "EMPTY": "No one on the waitlist.",
-      "TABLE": {
-        "CONTACT": "Contact",
-        "PHONE": "Phone",
-        "PAYER": "Payer",
-        "SERVICE": "Service",
-        "PROFESSIONAL": "Professional",
-        "NOTES": "Notes",
-        "DAYS": "Days",
-        "ACTIONS": "Actions"
-      },
       "NO_PAYER": "No insurer set",
       "BOOK_BUTTON": "Book",
       "ADD_BUTTON": "Add",
@@ -339,6 +329,7 @@
       "ORIGIN_MANUAL_BADGE": "New",
       "DAYS_WAITING_ONE": "{count} day waiting",
       "DAYS_WAITING_OTHER": "{count} days waiting",
+      "DAYS_WAITING_SHORT": "{count}d",
       "FILTERS": {
         "ORIGIN_LABEL": "Origin",
         "ORIGIN_ALL": "All",

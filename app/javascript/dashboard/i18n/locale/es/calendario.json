@@ -149,9 +149,14 @@
       "UPDATE_ERROR": "No se pudo actualizar la cita.",
       "QUICK_BOOK_AFTER_TOOLTIP": "Agendar cita después de esta (mismo profesional)",
       "TABLE": {
+        "HOUR": "Hora",
         "WHEN": "Cuándo",
         "CONTACT": "Contacto",
+        "DOCUMENT": "Documento",
+        "PHONE": "Teléfono",
         "SERVICE": "Servicio",
+        "PAYER": "Entidad",
+        "CHAT": "Chat",
         "PROFESSIONAL": "Profesional",
         "STATUS": "Estado",
         "ACTIONS": "Acciones"
@@ -285,8 +290,8 @@
         "PAYER_LABEL": "EPS"
       },
       "TIME_WINDOW": {
-        "MORNING": "Mañana",
-        "AFTERNOON": "Tarde",
+        "MORNING": "En la mañana",
+        "AFTERNOON": "En la tarde",
         "FULL_DAY": "Todo el día"
       },
       "OPEN_MULTIPLE": {
@@ -315,6 +320,7 @@
       "ORIGIN_MANUAL_BADGE": "Nueva",
       "DAYS_WAITING_ONE": "{count} día en espera",
       "DAYS_WAITING_OTHER": "{count} días en espera",
+      "DAYS_WAITING_SHORT": "{count}d",
       "FILTERS": {
         "ORIGIN_LABEL": "Origen",
         "ORIGIN_ALL": "Todos",

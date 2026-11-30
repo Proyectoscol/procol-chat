@@ -928,15 +928,15 @@ onMounted(async () => {
                 >
                   <div
                     :class="[GRID_FONT_CLASS]"
-                    class="flex items-baseline gap-2 flex-wrap bg-n-slate-1 border-b border-n-slate-5 px-1.5 py-0.5"
+                    class="flex items-baseline gap-2 flex-wrap bg-n-slate-4 border-b border-n-slate-5 px-1.5 py-1"
                   >
                     <span
-                      class="text-xs font-semibold text-n-slate-12 capitalize"
+                      class="text-xs font-bold text-n-slate-12 capitalize"
                       >{{ formatOpenDayDate(group.date) }}</span
                     >
                     <span
                       v-if="group.dateNotes"
-                      class="text-xs text-n-slate-10"
+                      class="text-xs text-n-slate-11"
                     >
                       {{ group.dateNotes }}
                     </span>
@@ -957,26 +957,26 @@ onMounted(async () => {
                         {{ windowLabel(openDay.time_window) }}
                       </span>
                       <div class="flex items-center gap-2">
-                        <Button
+                        <button
                           v-if="armedEntry"
-                          size="xs"
-                          :label="
+                          type="button"
+                          class="rounded-none h-6 px-2 border border-n-blue-8 bg-n-brand text-white text-xs font-medium hover:brightness-110"
+                          @click="openQuickBookWindow = openDay.id"
+                        >
+                          {{
                             t('CALENDARIO.SCHEDULES.BOOK_HERE_BUTTON', {
                               name: armedEntry.contact_name,
                             })
-                          "
-                          @click="openQuickBookWindow = openDay.id"
-                        />
-                        <Button
-                          faded
-                          slate
-                          size="xs"
-                          icon="i-lucide-plus"
-                          :label="
-                            t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON')
-                          "
+                          }}
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded-none flex items-center gap-1 h-6 px-2 border border-n-slate-5 bg-n-slate-1 text-n-slate-12 text-xs font-medium hover:bg-n-slate-3"
                           @click="openCreateForOpenDay(openDay)"
-                        />
+                        >
+                          <span class="i-lucide-plus size-3" />
+                          {{ t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON') }}
+                        </button>
                       </div>
                     </div>
 

@@ -31,6 +31,13 @@ const { t } = useI18n();
 
 const statusOptions = computed(() => statusSelectOptions(t));
 
+const statusLabel = computed(
+  () =>
+    statusOptions.value.find(
+      option => option.value === props.appointment.status
+    )?.label || ''
+);
+
 const contactUrl = computed(() =>
   frontendURL(
     `accounts/${props.accountId}/contacts/${props.appointment.contact_id}`
@@ -123,11 +130,21 @@ const canReschedule = computed(() => props.appointment.status !== 'attended');
       />
     </span>
 
-    <span class="flex items-center h-full px-1 border-r border-n-slate-5">
+    <span
+      class="relative flex items-center h-full px-1.5 border-r border-n-slate-5 overflow-hidden"
+    >
+      <!-- El <select> nativo renderiza el texto borroso a esta altura/tamano
+      (confirmado: el texto visible de un <select> comprimido a 24px sufre un
+      escalado interno de Chromium que no pasa con texto normal) -- pedido
+      explicito del usuario: "no se lee". Se muestra el valor como texto
+      plano normal (siempre nitido) y el <select> real queda invisible
+      encima, ocupando toda la celda, para seguir abriendo las opciones
+      nativas al hacer clic. -->
+      <span class="truncate pointer-events-none">{{ statusLabel }}</span>
       <select
         :value="appointment.status"
         :disabled="updating"
-        class="w-full h-5 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12 disabled:opacity-60"
+        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
         @click.stop
         @change="emit('set-status', appointment, $event.target.value)"
       >
