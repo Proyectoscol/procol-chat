@@ -10,6 +10,7 @@ import ContactsForm from 'dashboard/components-next/Contacts/ContactsForm/Contac
 import calendarioWaitlistEntriesAPI from 'dashboard/api/calendarioWaitlistEntries';
 import { classifyContactQuery } from '../helpers/classifyContactQuery';
 import { splitName } from '@chatwoot/utils';
+import { GRID_FONT_CLASS } from '../helpers/excelGridStyles';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -30,7 +31,13 @@ const props = defineProps({
   // busqueda normal.
   presetContact: { type: Object, default: null },
 });
+
 const emit = defineEmits(['close', 'book', 'update:serviceId']);
+
+// Paciente | Telefono | Entidad | Servicio | Profesional | Notas | Dias en
+// espera | Agendar | Editar | Eliminar.
+const WAITLIST_GRID_COLUMNS_CLASS =
+  'grid-cols-[minmax(0,1.1fr)_5rem_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_3.5rem_3.75rem_1.25rem_1.25rem]';
 
 const { t } = useI18n();
 const store = useStore();
@@ -451,31 +458,64 @@ defineExpose({ fetchEntries });
         </div>
       </div>
 
-      <div class="flex flex-wrap items-end gap-2 p-4 border-b border-n-weak">
-        <div class="flex flex-col gap-1">
-          <label class="text-xs text-n-slate-11">{{
+      <div
+        :class="[GRID_FONT_CLASS]"
+        class="flex flex-wrap items-end gap-2 p-2 border-b border-n-slate-5"
+      >
+        <div class="flex flex-col gap-0.5">
+          <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.ORIGIN_LABEL')
           }}</label>
-          <Select v-model="filterOrigin" :options="originFilterOptions" />
+          <select
+            v-model="filterOrigin"
+            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          >
+            <option
+              v-for="option in originFilterOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
         </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs text-n-slate-11">{{
+        <div class="flex flex-col gap-0.5">
+          <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.SERVICE_LABEL')
           }}</label>
-          <Select
+          <select
             v-model="effectiveServiceId"
-            :options="serviceFilterOptions"
-          />
+            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          >
+            <option
+              v-for="option in serviceFilterOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
         </div>
-        <div class="flex flex-col gap-1">
-          <label class="text-xs text-n-slate-11">{{
+        <div class="flex flex-col gap-0.5">
+          <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.SORT_LABEL')
           }}</label>
-          <Select v-model="sortBy" :options="sortOptions" />
+          <select
+            v-model="sortBy"
+            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          >
+            <option
+              v-for="option in sortOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-4">
+      <div class="flex-1 overflow-auto">
         <div v-if="uiFlags.isFetching" class="flex justify-center py-8">
           <Spinner />
         </div>
@@ -485,70 +525,130 @@ defineExpose({ fetchEntries });
         >
           {{ t('CALENDARIO.WAITLIST.EMPTY') }}
         </p>
-        <div v-else class="flex flex-col gap-2">
+        <div v-else>
+          <div
+            :class="[WAITLIST_GRID_COLUMNS_CLASS, GRID_FONT_CLASS]"
+            class="grid items-center h-6 border-b border-n-slate-5 bg-n-slate-2 text-[11px] font-semibold text-n-slate-11 uppercase tracking-wide sticky top-0 z-10"
+          >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.CONTACT') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.PHONE') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.PAYER') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.SERVICE') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.PROFESSIONAL') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.NOTES') }}</span
+            >
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.DAYS') }}</span
+            >
+            <span class="flex items-center h-full border-r border-n-slate-5" />
+            <span
+              class="flex items-center h-full [grid-column:span_2] px-1.5"
+              >{{ t('CALENDARIO.WAITLIST.TABLE.ACTIONS') }}</span
+            >
+          </div>
+
           <div
             v-for="entry in entries"
             :key="entry.id"
-            class="flex flex-col gap-2 rounded-lg border border-n-weak p-3"
+            :class="[WAITLIST_GRID_COLUMNS_CLASS, GRID_FONT_CLASS]"
+            class="grid items-stretch h-6 border-b border-n-slate-5 text-xs text-n-slate-12 hover:bg-n-slate-2"
           >
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-1.5">
-                  <p class="text-sm font-medium text-n-slate-12">
-                    {{ entry.contact_name }}
-                  </p>
-                  <span
-                    class="text-[10px] font-medium rounded px-1.5 py-0.5"
-                    :class="
-                      entry.origin === 'cancellation'
-                        ? 'bg-n-amber-3 text-n-amber-11'
-                        : 'bg-n-slate-3 text-n-slate-11'
-                    "
-                  >
-                    {{
-                      entry.origin === 'cancellation'
-                        ? t('CALENDARIO.WAITLIST.ORIGIN_CANCELLATION_BADGE')
-                        : t('CALENDARIO.WAITLIST.ORIGIN_MANUAL_BADGE')
-                    }}
-                  </span>
-                </div>
-                <p class="text-xs text-n-slate-10">
-                  {{ entry.contact_phone_number }}
-                  <span v-if="entry.contact_payer_name">
-                    · {{ entry.contact_payer_name }}
-                  </span>
-                  <span v-else class="text-n-ruby-11">
-                    · {{ t('CALENDARIO.WAITLIST.NO_PAYER') }}
-                  </span>
-                </p>
-                <p class="text-xs text-n-slate-10">
-                  {{ daysWaitingLabel(entry) }}
-                </p>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  class="i-lucide-pencil size-4 text-n-slate-10 hover:text-n-slate-12"
-                  @click="openEditForm(entry)"
-                />
-                <button
-                  type="button"
-                  class="i-lucide-x size-4 text-n-slate-10 hover:text-n-ruby-9"
-                  @click="confirmRemove(entry)"
-                />
-              </div>
-            </div>
-            <p class="text-xs text-n-slate-11">
-              {{ entry.service_name }} · {{ entry.professional_name }}
-            </p>
-            <p v-if="entry.notes" class="text-xs text-n-slate-10">
+            <span
+              :title="entry.contact_name"
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 font-medium truncate"
+            >
+              {{ entry.contact_name }}
+              <span
+                v-if="entry.origin === 'cancellation'"
+                class="ml-1 text-[10px] font-semibold text-n-amber-11"
+                >({{
+                  t('CALENDARIO.WAITLIST.ORIGIN_CANCELLATION_BADGE')
+                }})</span
+              >
+            </span>
+            <span
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+            >
+              {{ entry.contact_phone_number }}
+            </span>
+            <span
+              :title="entry.contact_payer_name"
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+              :class="!entry.contact_payer_name ? 'text-n-ruby-11' : ''"
+            >
+              {{
+                entry.contact_payer_name || t('CALENDARIO.WAITLIST.NO_PAYER')
+              }}
+            </span>
+            <span
+              :title="entry.service_name"
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+            >
+              {{ entry.service_name }}
+            </span>
+            <span
+              :title="entry.professional_name"
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+            >
+              {{ entry.professional_name }}
+            </span>
+            <span
+              v-tooltip.top="entry.notes"
+              class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+            >
               {{ entry.notes }}
-            </p>
-            <Button
-              size="sm"
-              :label="t('CALENDARIO.WAITLIST.BOOK_BUTTON')"
-              @click="book(entry)"
-            />
+            </span>
+            <span
+              v-tooltip.top="daysWaitingLabel(entry)"
+              class="flex items-center justify-end h-full px-1.5 border-r border-n-slate-5 tabular-nums"
+            >
+              {{ daysWaiting(entry) }}
+            </span>
+            <span
+              class="flex items-center justify-center h-full border-r border-n-slate-5"
+            >
+              <button
+                type="button"
+                class="h-5 px-1 border border-n-slate-5 text-[11px] leading-none text-n-slate-12 hover:bg-n-slate-3"
+                @click="book(entry)"
+              >
+                {{ t('CALENDARIO.WAITLIST.BOOK_BUTTON') }}
+              </button>
+            </span>
+            <span
+              class="flex items-center justify-center h-full border-r border-n-slate-5"
+            >
+              <button
+                type="button"
+                class="i-lucide-pencil size-3 text-n-slate-10 hover:text-n-slate-12"
+                @click="openEditForm(entry)"
+              />
+            </span>
+            <span class="flex items-center justify-center h-full">
+              <button
+                type="button"
+                class="i-lucide-x size-3 text-n-slate-10 hover:text-n-ruby-9"
+                @click="confirmRemove(entry)"
+              />
+            </span>
           </div>
         </div>
       </div>

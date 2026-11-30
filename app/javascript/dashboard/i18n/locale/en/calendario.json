@@ -149,10 +149,23 @@
       "FETCH_ERROR": "Could not load appointments.",
       "UPDATE_ERROR": "Could not update the appointment.",
       "QUICK_BOOK_AFTER_TOOLTIP": "Book an appointment right after this one (same professional)",
+      "DELETE_BUTTON": "Delete permanently",
+      "DELETE_ERROR": "Could not delete the appointment.",
+      "DELETE_CONFIRM": {
+        "TITLE": "Delete this appointment?",
+        "MESSAGE": "This permanently deletes the appointment. No notification is sent to the patient. This is different from Cancel, which keeps the appointment and notifies the patient.",
+        "CONFIRM": "Yes, delete permanently",
+        "CANCEL": "No, keep it"
+      },
       "TABLE": {
+        "HOUR": "Hour",
         "WHEN": "When",
         "CONTACT": "Contact",
+        "DOCUMENT": "Document",
+        "PHONE": "Phone",
         "SERVICE": "Service",
+        "PAYER": "Payer",
+        "CHAT": "Chat",
         "PROFESSIONAL": "Professional",
         "STATUS": "Status",
         "ACTIONS": "Actions"
@@ -309,6 +322,16 @@
       "TITLE": "Waitlist",
       "OPEN_BUTTON": "Waitlist",
       "EMPTY": "No one on the waitlist.",
+      "TABLE": {
+        "CONTACT": "Contact",
+        "PHONE": "Phone",
+        "PAYER": "Payer",
+        "SERVICE": "Service",
+        "PROFESSIONAL": "Professional",
+        "NOTES": "Notes",
+        "DAYS": "Days",
+        "ACTIONS": "Actions"
+      },
       "NO_PAYER": "No insurer set",
       "BOOK_BUTTON": "Book",
       "ADD_BUTTON": "Add",

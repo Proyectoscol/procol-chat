@@ -23,6 +23,12 @@ import {
   formatDateOnlyEs,
   hourInColombia,
 } from '../helpers/calendarioDateTime';
+import {
+  GRID_COLUMNS_CLASS,
+  GRID_FONT_CLASS,
+  GRID_HEADER_ROW_CLASS,
+  GRID_HEADER_CELL_CLASS,
+} from '../helpers/excelGridStyles';
 
 const { t } = useI18n();
 const store = useStore();
@@ -123,6 +129,8 @@ const showRescheduleModal = ref(false);
 const reschedulingAppointment = ref(null);
 const showCancelModal = ref(false);
 const cancellingAppointment = ref(null);
+const showDeleteModal = ref(false);
+const deletingAppointment = ref(null);
 const showDetailModal = ref(false);
 const selectedAppointmentId = ref(null);
 
@@ -442,6 +450,31 @@ const openCancelModal = appointment => {
 };
 const closeCancelModal = () => {
   showCancelModal.value = false;
+};
+
+const openDeleteModal = appointment => {
+  deletingAppointment.value = appointment;
+  showDeleteModal.value = true;
+};
+const closeDeleteModal = () => {
+  showDeleteModal.value = false;
+};
+// Borrado definitivo -- a diferencia de cancelar, nunca manda ninguna
+// notificacion al paciente. Pedido explicito del usuario para corregir
+// citas duplicadas creadas por error humano.
+const confirmDelete = async () => {
+  try {
+    await store.dispatch(
+      'calendarioAppointments/delete',
+      deletingAppointment.value.id
+    );
+  } catch (error) {
+    useAlert(
+      error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.DELETE_ERROR')
+    );
+  } finally {
+    closeDeleteModal();
+  }
 };
 
 const openDetailModal = appointment => {
@@ -812,7 +845,7 @@ onMounted(async () => {
         pagina completa, para que el resto de la pantalla (profesionales,
         asistencia, CSV) quede siempre visible mientras se revisan fechas. -->
             <div
-              class="flex-1 min-h-0 flex flex-col gap-3 rounded-xl border border-n-weak p-3 overflow-y-auto"
+              class="flex-1 min-h-0 flex flex-col border border-n-slate-5 overflow-y-auto"
               :class="contentReady ? 'visible' : 'invisible'"
             >
               <div
@@ -839,122 +872,175 @@ onMounted(async () => {
                 />
               </div>
 
-              <!-- Arriba de la lista: aqui vive "cargar mas" porque la lista va
-        antiguo-arriba/reciente-abajo (igual que el Excel) -- extender hacia
-        el pasado agrega tarjetas arriba, no abajo. -->
-              <div v-if="hasMoreOpenDays" class="flex justify-center">
-                <Button
-                  faded
-                  slate
-                  size="sm"
-                  :label="t('CALENDARIO.SCHEDULES.LOAD_MORE')"
-                  @click="loadMore"
-                />
-              </div>
-
-              <div
-                v-for="group in visibleDateGroups"
-                :key="group.date"
-                class="flex flex-col gap-3 rounded-xl border border-n-weak p-3"
-              >
-                <div class="flex items-baseline gap-2 flex-wrap">
-                  <span class="font-medium text-n-slate-12 capitalize">{{
-                    formatOpenDayDate(group.date)
+              <template v-else>
+                <div
+                  :class="[
+                    GRID_COLUMNS_CLASS,
+                    GRID_FONT_CLASS,
+                    GRID_HEADER_ROW_CLASS,
+                  ]"
+                >
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.HOUR')
                   }}</span>
-                  <span v-if="group.dateNotes" class="text-xs text-n-slate-10">
-                    {{ group.dateNotes }}
-                  </span>
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.CONTACT')
+                  }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.DOCUMENT')
+                  }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.PHONE')
+                  }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.SERVICE')
+                  }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.PAYER')
+                  }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS" />
+                  <span :class="GRID_HEADER_CELL_CLASS">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.STATUS')
+                  }}</span>
+                  <span
+                    class="flex items-center justify-center h-full px-1 border-r border-n-slate-5 truncate [grid-column:span_3]"
+                    >{{ t('CALENDARIO.APPOINTMENTS.TABLE.ACTIONS') }}</span
+                  >
+                </div>
+
+                <!-- Arriba de la lista: aqui vive "cargar mas" porque la lista
+        va antiguo-arriba/reciente-abajo (igual que el Excel) -- extender
+        hacia el pasado agrega tarjetas arriba, no abajo. -->
+                <div v-if="hasMoreOpenDays" class="flex justify-center py-2">
+                  <Button
+                    faded
+                    slate
+                    size="sm"
+                    :label="t('CALENDARIO.SCHEDULES.LOAD_MORE')"
+                    @click="loadMore"
+                  />
                 </div>
 
                 <div
-                  v-for="(openDay, index) in group.openDaysForDate"
-                  :key="openDay.id"
-                  class="flex flex-col gap-2"
-                  :class="index > 0 ? 'border-t border-n-weak pt-3' : ''"
+                  v-for="group in visibleDateGroups"
+                  :key="group.date"
+                  class="border-b border-n-slate-5"
                 >
                   <div
-                    class="flex items-center justify-between flex-wrap gap-2"
+                    :class="[GRID_FONT_CLASS]"
+                    class="flex items-baseline gap-2 flex-wrap bg-n-slate-1 border-b border-n-slate-5 px-1.5 py-0.5"
                   >
                     <span
-                      class="text-xs font-medium text-n-slate-11 uppercase tracking-wide"
+                      class="text-xs font-semibold text-n-slate-12 capitalize"
+                      >{{ formatOpenDayDate(group.date) }}</span
                     >
-                      {{ windowLabel(openDay.time_window) }}
+                    <span
+                      v-if="group.dateNotes"
+                      class="text-xs text-n-slate-10"
+                    >
+                      {{ group.dateNotes }}
                     </span>
-                    <div class="flex items-center gap-2">
-                      <Button
-                        v-if="armedEntry"
-                        size="sm"
-                        :label="
-                          t('CALENDARIO.SCHEDULES.BOOK_HERE_BUTTON', {
-                            name: armedEntry.contact_name,
-                          })
-                        "
-                        @click="openQuickBookWindow = openDay.id"
-                      />
-                      <Button
-                        faded
-                        slate
-                        size="sm"
-                        icon="i-lucide-plus"
-                        :label="
-                          t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON')
-                        "
-                        @click="openCreateForOpenDay(openDay)"
-                      />
-                    </div>
                   </div>
 
-                  <WaitlistQuickBookPopover
-                    v-if="armedEntry && openQuickBookWindow === openDay.id"
-                    :armed-entry="armedEntry"
-                    :date="openDay.date"
-                    :default-time="defaultTimeForWindow(openDay.time_window)"
-                    @cancel="openQuickBookWindow = null"
-                    @booked="onQuickBooked"
-                  />
-
                   <div
-                    v-if="appointmentsForOpenDay(openDay).length"
-                    class="flex flex-col gap-2"
+                    v-for="(openDay, index) in group.openDaysForDate"
+                    :key="openDay.id"
+                    :class="index > 0 ? 'border-t border-n-slate-5' : ''"
                   >
                     <div
-                      v-for="period in ['morning', 'afternoon']"
-                      v-show="splitByTimeOfDay(openDay)[period].length"
-                      :key="period"
-                      class="flex flex-col gap-1"
+                      :class="[GRID_FONT_CLASS]"
+                      class="flex items-center justify-between flex-wrap gap-2 px-1.5 py-0.5"
                     >
                       <span
-                        class="text-[11px] font-medium text-n-slate-10 uppercase tracking-wide"
+                        class="text-[11px] font-semibold text-n-slate-11 uppercase tracking-wide"
                       >
-                        {{ windowLabel(period) }}
+                        {{ windowLabel(openDay.time_window) }}
                       </span>
-                      <div class="flex flex-col divide-y divide-n-weak">
-                        <AppointmentRow
-                          v-for="appointment in splitByTimeOfDay(openDay)[
-                            period
-                          ]"
-                          :key="appointment.id"
-                          :appointment="appointment"
-                          :account-id="accountId"
-                          :updating="updatingAppointmentId === appointment.id"
-                          @open-detail="openDetailModal"
-                          @open-conversation="openConversation"
-                          @set-status="setStatus"
-                          @reschedule="openRescheduleModal"
-                          @quick-book-after="openQuickBookAfter"
+                      <div class="flex items-center gap-2">
+                        <Button
+                          v-if="armedEntry"
+                          size="xs"
+                          :label="
+                            t('CALENDARIO.SCHEDULES.BOOK_HERE_BUTTON', {
+                              name: armedEntry.contact_name,
+                            })
+                          "
+                          @click="openQuickBookWindow = openDay.id"
+                        />
+                        <Button
+                          faded
+                          slate
+                          size="xs"
+                          icon="i-lucide-plus"
+                          :label="
+                            t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON')
+                          "
+                          @click="openCreateForOpenDay(openDay)"
                         />
                       </div>
                     </div>
+
+                    <WaitlistQuickBookPopover
+                      v-if="armedEntry && openQuickBookWindow === openDay.id"
+                      :armed-entry="armedEntry"
+                      :date="openDay.date"
+                      :default-time="defaultTimeForWindow(openDay.time_window)"
+                      @cancel="openQuickBookWindow = null"
+                      @booked="onQuickBooked"
+                    />
+
+                    <div v-if="appointmentsForOpenDay(openDay).length">
+                      <!-- La sub-etiqueta Mañana/Tarde por franja solo tiene
+                      sentido cuando el profesional abrio UN SOLO OpenDay
+                      "todo el dia" y adentro hay que distinguir cuales citas
+                      son de manana y cuales de tarde -- si el OpenDay YA es
+                      "Mañana" o "Tarde" (el caso normal, ver windowLabel de
+                      arriba), repetir la misma etiqueta aqui abajo era un
+                      bug reportado por el usuario ("Mañana" aparecia dos
+                      veces seguidas). -->
+                      <template
+                        v-for="period in ['morning', 'afternoon']"
+                        :key="period"
+                      >
+                        <div v-if="splitByTimeOfDay(openDay)[period].length">
+                          <span
+                            v-if="openDay.time_window === 'full_day'"
+                            :class="[GRID_FONT_CLASS]"
+                            class="block text-[11px] font-medium text-n-slate-10 uppercase tracking-wide px-1.5 bg-n-slate-1 border-b border-n-slate-5"
+                          >
+                            {{ windowLabel(period) }}
+                          </span>
+                          <AppointmentRow
+                            v-for="appointment in splitByTimeOfDay(openDay)[
+                              period
+                            ]"
+                            :key="appointment.id"
+                            :appointment="appointment"
+                            :account-id="accountId"
+                            :updating="updatingAppointmentId === appointment.id"
+                            @open-detail="openDetailModal"
+                            @open-conversation="openConversation"
+                            @set-status="setStatus"
+                            @reschedule="openRescheduleModal"
+                            @quick-book-after="openQuickBookAfter"
+                            @delete="openDeleteModal"
+                          />
+                        </div>
+                      </template>
+                    </div>
+                    <p
+                      v-else
+                      class="text-xs text-n-slate-10 italic px-1.5 py-1"
+                    >
+                      {{
+                        isHiddenByFilters(openDay)
+                          ? t('CALENDARIO.SCHEDULES.HIDDEN_BY_FILTERS')
+                          : t('CALENDARIO.SCHEDULES.EMPTY_OPEN_DAY')
+                      }}
+                    </p>
                   </div>
-                  <p v-else class="text-xs text-n-slate-10 italic">
-                    {{
-                      isHiddenByFilters(openDay)
-                        ? t('CALENDARIO.SCHEDULES.HIDDEN_BY_FILTERS')
-                        : t('CALENDARIO.SCHEDULES.EMPTY_OPEN_DAY')
-                    }}
-                  </p>
                 </div>
-              </div>
+              </template>
 
               <!-- Ancla invisible solo para el auto-scroll al fondo (ver
         fetchForActiveProfessional) -- el boton de abrir agenda ya no vive
@@ -1020,6 +1106,16 @@ onMounted(async () => {
         @cancelled="refreshWaitlistOnly"
       />
     </woot-modal>
+
+    <woot-delete-modal
+      v-model:show="showDeleteModal"
+      :on-close="closeDeleteModal"
+      :on-confirm="confirmDelete"
+      :title="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.TITLE')"
+      :message="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.MESSAGE')"
+      :confirm-text="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.CONFIRM')"
+      :reject-text="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.CANCEL')"
+    />
 
     <woot-modal v-model:show="showDetailModal" :on-close="closeDetailModal">
       <AppointmentDetailModal

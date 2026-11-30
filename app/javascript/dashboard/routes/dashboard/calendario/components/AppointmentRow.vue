@@ -2,17 +2,16 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { frontendURL } from 'dashboard/helper/URLHelper';
-import Select from 'dashboard/components-next/select/Select.vue';
-import Button from 'dashboard/components-next/button/Button.vue';
 import {
   statusSelectOptions,
   statusRowBackgroundClass,
-  RESCHEDULE_ACTION,
-  ACTION_BUTTON_VARIANT,
-  ACTION_BUTTON_CLASS,
 } from '../helpers/appointmentStatusActions';
 import { formatInstantTimeEs } from '../helpers/calendarioDateTime';
 import { documentTypeAbbreviation } from '../helpers/documentTypeAbbreviation';
+import {
+  GRID_COLUMNS_CLASS,
+  GRID_FONT_CLASS,
+} from '../helpers/excelGridStyles';
 
 const props = defineProps({
   appointment: { type: Object, required: true },
@@ -25,6 +24,7 @@ const emit = defineEmits([
   'set-status',
   'reschedule',
   'quick-book-after',
+  'delete',
 ]);
 
 const { t } = useI18n();
@@ -57,23 +57,33 @@ const canReschedule = computed(() => props.appointment.status !== 'attended');
 
 <template>
   <div
-    class="grid grid-cols-[2.75rem_minmax(0,1.4fr)_5.5rem_5rem_minmax(0,1fr)_minmax(0,0.8fr)_1.25rem_auto_auto_auto] items-center gap-x-2 py-1 px-1 cursor-pointer rounded-lg ring-1 ring-inset ring-transparent hover:ring-n-slate-6"
-    :class="statusRowBackgroundClass(appointment.status)"
+    :class="[
+      GRID_COLUMNS_CLASS,
+      GRID_FONT_CLASS,
+      statusRowBackgroundClass(appointment.status),
+    ]"
+    class="grid items-stretch h-6 cursor-pointer border-b border-n-slate-5 text-xs text-n-slate-12 hover:bg-n-slate-2"
     @click="emit('open-detail', appointment)"
   >
-    <span class="text-xs text-n-slate-10 tabular-nums">
+    <span
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 tabular-nums truncate"
+    >
       {{ formatInstantTimeEs(appointment.starts_at) }}
     </span>
 
     <router-link
       :to="contactUrl"
-      class="text-xs font-medium text-n-slate-12 hover:underline truncate"
+      :title="appointment.contact_name"
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 font-medium hover:underline truncate"
       @click.stop
     >
       {{ appointment.contact_name }}
     </router-link>
 
-    <span class="text-xs text-n-slate-12 truncate">
+    <span
+      :title="documentLabel"
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+    >
       {{ documentLabel }}
     </span>
 
@@ -81,57 +91,86 @@ const canReschedule = computed(() => props.appointment.status !== 'attended');
       v-if="appointment.contact_phone_number"
       v-tooltip.top="phoneTooltip"
       :href="`tel:${appointment.contact_phone_number}`"
-      class="text-xs text-n-slate-12 hover:text-n-teal-9 hover:underline truncate"
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 hover:text-n-teal-9 hover:underline truncate"
       @click.stop
     >
       {{ appointment.contact_phone_number }}
     </a>
-    <span v-else />
+    <span v-else class="border-r border-n-slate-5" />
 
-    <span class="text-xs text-n-slate-10 truncate">
+    <span
+      :title="appointment.service_name"
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+    >
       {{ appointment.service_name }}
     </span>
 
-    <span class="text-xs text-n-slate-10 truncate">
+    <span
+      :title="appointment.payer_name"
+      class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
+    >
       {{ appointment.payer_name }}
     </span>
 
-    <button
-      v-if="appointment.conversation_id"
-      type="button"
-      class="i-lucide-message-circle size-3.5 text-n-slate-10 hover:text-n-blue-text shrink-0"
-      @click.stop="emit('open-conversation', appointment)"
-    />
-    <span v-else />
-
-    <div @click.stop>
-      <Select
-        :model-value="appointment.status"
-        :options="statusOptions"
-        :disabled="updating"
-        @update:model-value="status => emit('set-status', appointment, status)"
+    <span
+      class="flex items-center justify-center h-full border-r border-n-slate-5"
+    >
+      <button
+        v-if="appointment.conversation_id"
+        type="button"
+        class="i-lucide-message-circle size-3 text-n-slate-10 hover:text-n-blue-text shrink-0"
+        @click.stop="emit('open-conversation', appointment)"
       />
-    </div>
+    </span>
 
-    <Button
-      v-if="canReschedule"
-      size="sm"
-      :variant="ACTION_BUTTON_VARIANT"
-      :class="ACTION_BUTTON_CLASS"
-      :color="RESCHEDULE_ACTION.color"
-      :icon="RESCHEDULE_ACTION.icon"
-      :label="t(RESCHEDULE_ACTION.labelKey)"
-      @click.stop="emit('reschedule', appointment)"
-    />
-    <span v-else />
+    <span class="flex items-center h-full px-1 border-r border-n-slate-5">
+      <select
+        :value="appointment.status"
+        :disabled="updating"
+        class="w-full h-5 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12 disabled:opacity-60"
+        @click.stop
+        @change="emit('set-status', appointment, $event.target.value)"
+      >
+        <option
+          v-for="option in statusOptions"
+          :key="option.value"
+          :value="option.value"
+        >
+          {{ option.label }}
+        </option>
+      </select>
+    </span>
 
-    <Button
-      v-tooltip.top="t('CALENDARIO.APPOINTMENTS.QUICK_BOOK_AFTER_TOOLTIP')"
-      size="sm"
-      faded
-      slate
-      icon="i-lucide-calendar-plus"
-      @click.stop="emit('quick-book-after', appointment)"
-    />
+    <span
+      class="flex items-center justify-center h-full border-r border-n-slate-5"
+    >
+      <button
+        v-if="canReschedule"
+        v-tooltip.top="t('CALENDARIO.APPOINTMENTS.ACTIONS.RESCHEDULE')"
+        type="button"
+        class="i-lucide-calendar-clock size-3 text-n-slate-10 hover:text-n-blue-text shrink-0"
+        @click.stop="emit('reschedule', appointment)"
+      />
+    </span>
+
+    <span
+      class="flex items-center justify-center h-full border-r border-n-slate-5"
+    >
+      <button
+        v-tooltip.top="t('CALENDARIO.APPOINTMENTS.QUICK_BOOK_AFTER_TOOLTIP')"
+        type="button"
+        class="i-lucide-calendar-plus size-3 text-n-slate-10 hover:text-n-blue-text shrink-0"
+        @click.stop="emit('quick-book-after', appointment)"
+      />
+    </span>
+
+    <span class="flex items-center justify-center h-full">
+      <button
+        v-tooltip.top="t('CALENDARIO.APPOINTMENTS.DELETE_BUTTON')"
+        type="button"
+        class="i-lucide-trash-2 size-3 text-n-slate-10 hover:text-n-ruby-9 shrink-0"
+        @click.stop="emit('delete', appointment)"
+      />
+    </span>
   </div>
 </template>

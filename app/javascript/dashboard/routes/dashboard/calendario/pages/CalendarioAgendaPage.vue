@@ -18,6 +18,12 @@ import {
   formatDateOnlyEs,
   formatInstantTimeEs,
 } from '../helpers/calendarioDateTime';
+import {
+  GRID_COLUMNS_CLASS,
+  GRID_FONT_CLASS,
+  GRID_HEADER_ROW_CLASS,
+  GRID_HEADER_CELL_CLASS,
+} from '../helpers/excelGridStyles';
 
 const { t } = useI18n();
 const store = useStore();
@@ -27,6 +33,8 @@ const showRescheduleModal = ref(false);
 const reschedulingAppointment = ref(null);
 const showCancelModal = ref(false);
 const cancellingAppointment = ref(null);
+const showDeleteModal = ref(false);
+const deletingAppointment = ref(null);
 const showDetailModal = ref(false);
 const selectedAppointmentId = ref(null);
 const updatingAppointmentId = ref(null);
@@ -336,6 +344,31 @@ const closeCancelModal = () => {
   showCancelModal.value = false;
 };
 
+const openDeleteModal = appointment => {
+  deletingAppointment.value = appointment;
+  showDeleteModal.value = true;
+};
+const closeDeleteModal = () => {
+  showDeleteModal.value = false;
+};
+// Borrado definitivo -- a diferencia de cancelar, nunca manda ninguna
+// notificacion al paciente. Pedido explicito del usuario para corregir
+// citas duplicadas creadas por error humano.
+const confirmDelete = async () => {
+  try {
+    await store.dispatch(
+      'calendarioAppointments/delete',
+      deletingAppointment.value.id
+    );
+  } catch (error) {
+    useAlert(
+      error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.DELETE_ERROR')
+    );
+  } finally {
+    closeDeleteModal();
+  }
+};
+
 const openDetailModal = appointment => {
   selectedAppointmentId.value = appointment.id;
   showDetailModal.value = true;
@@ -490,15 +523,48 @@ onMounted(async () => {
     >
       {{ t('CALENDARIO.AGENDA.EMPTY') }}
     </p>
-    <div v-else class="flex flex-col gap-3 rounded-xl border border-n-weak p-3">
+    <div v-else class="border border-n-slate-5 overflow-auto">
+      <div
+        :class="[GRID_COLUMNS_CLASS, GRID_FONT_CLASS, GRID_HEADER_ROW_CLASS]"
+      >
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.HOUR')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.CONTACT')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.DOCUMENT')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.PHONE')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.SERVICE')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.PAYER')
+        }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS" />
+        <span :class="GRID_HEADER_CELL_CLASS">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.STATUS')
+        }}</span>
+        <span
+          class="flex items-center justify-center h-full px-1 border-r border-n-slate-5 truncate [grid-column:span_3]"
+          >{{ t('CALENDARIO.APPOINTMENTS.TABLE.ACTIONS') }}</span
+        >
+      </div>
+
       <div
         v-for="(group, index) in groupedByProfessional"
         :key="group.professionalName"
-        class="flex flex-col gap-2"
-        :class="index > 0 ? 'border-t border-n-weak pt-3' : ''"
+        :class="index > 0 ? 'border-t border-n-slate-5' : ''"
       >
-        <div class="flex items-baseline gap-2 flex-wrap">
-          <span class="font-medium text-n-slate-12">{{
+        <div
+          :class="[GRID_FONT_CLASS]"
+          class="flex items-baseline gap-2 flex-wrap bg-n-slate-1 border-b border-n-slate-5 px-1.5 py-0.5"
+        >
+          <span class="text-xs font-semibold text-n-slate-12">{{
             group.professionalName
           }}</span>
           <span
@@ -509,7 +575,7 @@ onMounted(async () => {
           </span>
         </div>
 
-        <div class="flex flex-col divide-y divide-n-weak">
+        <div class="flex flex-col">
           <template
             v-for="(appointment, aptIndex) in group.appointments"
             :key="appointment.id"
@@ -533,6 +599,7 @@ onMounted(async () => {
               @set-status="setStatus"
               @reschedule="openRescheduleModal"
               @quick-book-after="openQuickBookAfter"
+              @delete="openDeleteModal"
             />
           </template>
           <div
@@ -568,6 +635,16 @@ onMounted(async () => {
         @close="closeRescheduleModal"
       />
     </woot-modal>
+
+    <woot-delete-modal
+      v-model:show="showDeleteModal"
+      :on-close="closeDeleteModal"
+      :on-confirm="confirmDelete"
+      :title="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.TITLE')"
+      :message="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.MESSAGE')"
+      :confirm-text="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.CONFIRM')"
+      :reject-text="t('CALENDARIO.APPOINTMENTS.DELETE_CONFIRM.CANCEL')"
+    />
 
     <woot-modal v-model:show="showDetailModal" :on-close="closeDetailModal">
       <AppointmentDetailModal
