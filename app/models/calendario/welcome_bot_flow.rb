@@ -39,6 +39,14 @@
 #     "lookup_appointment" previo.
 #   "request_reschedule" (accion): pone la cita en pending y manda
 #     "ack_message" al paciente.
+#   "confirm_appointment" (accion): pasa la cita de pending a confirmed
+#     (idempotente si ya estaba confirmada). Pensado para el boton
+#     "Confirmar" de los recordatorios antes-de-la-cita (60min/1dia/1sem).
+#   "acknowledge_reschedule" (accion): NO toca el estado de la cita (ya se
+#     reagendo por el lado del personal) -- solo deja constancia (nota
+#     privada) de que el paciente acepto el cambio de horario y manda
+#     "ack_message". Pensado para el boton "Acepto el cambio" de la
+#     notificacion de reagendamiento (on_reschedule).
 #   "handoff" (accion): transfiere a recepcion de inmediato con
 #     "ack_message".
 #   "notify" (accion, generico): manda "ack_message"/"ack_message_key" (sin

@@ -46,7 +46,16 @@ class Calendario::AppointmentEventTrigger < ApplicationRecord
 
   validates :trigger_kind, inclusion: { in: TRIGGER_KINDS }
   validates :target_status, presence: true, inclusion: { in: TARGET_STATUSES }, if: :on_status_change?
-  validates :target_status, absence: true, unless: :on_status_change?
+  # before_start: target_status OPCIONAL -- pedido explicito del usuario
+  # (2026-11-30): permite crear dos disparadores "antes de la cita" al mismo
+  # offset_minutes, uno dirigido a 'pending' (el que pide confirmar, con
+  # botones) y otro a 'confirmed' (un aviso sin pedir nada, solo "habla con
+  # recepcion" si hace falta) -- sin esto, antes solo existia la distincion
+  # implicita de antes via bot_session.interactive? (ver antes_de_la_cita_still_applies?
+  # en Calendario::AppointmentTriggerRunner), que no permite dos plantillas
+  # DISTINTAS para el mismo offset segun el estado real de la cita.
+  validates :target_status, inclusion: { in: TARGET_STATUSES }, allow_blank: true, if: :before_start?
+  validates :target_status, absence: true, if: -> { on_create? || on_reschedule? }
   validates :offset_minutes, presence: true, numericality: { greater_than: 0 }, if: :before_start?
   # Para on_status_change: minutos DESPUES del cambio de estado antes de
   # mandar el mensaje (ej. "atendida" o "no_show" un rato despues, no al

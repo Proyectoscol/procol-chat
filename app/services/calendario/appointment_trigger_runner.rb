@@ -145,6 +145,16 @@ class Calendario::AppointmentTriggerRunner
   # si debe seguir aplicando mientras no este cancelada/atendida/no-show,
   # haya confirmado o no -- no es una pregunta, es informativo.
   #
+  # Pedido explicito del usuario (2026-11-30): el antes-de-la-cita con
+  # botones (60min/1d/1sem) no debe repetir "Confirmar" una vez el paciente
+  # ya confirmo (via el recordatorio anterior, o manual por el personal) --
+  # confunde, parece que no hubiera confirmado antes. target_status (si el
+  # disparador lo tiene configurado) es el mecanismo EXPLICITO para esto: un
+  # segundo disparador al MISMO offset_minutes con target_status: 'confirmed'
+  # y una plantilla distinta (solo aviso + "Hablar con recepcion", sin pedir
+  # nada) cubre ese caso, mientras el disparador original queda con
+  # target_status: 'pending' para que dejen de competir entre si.
+  #
   # Para on_status_change con delay_minutes>0: si el estado volvio a cambiar
   # durante la espera (ej. marcada "atendida" por error y corregida a
   # "no_show" antes de que corriera el job demorado), ya no tiene sentido
@@ -158,6 +168,7 @@ class Calendario::AppointmentTriggerRunner
 
   def before_start_still_applies?
     return false unless appointment.pending? || appointment.confirmed?
+    return appointment.status == trigger.target_status if trigger.target_status.present?
     return appointment.pending? if bot_session.interactive?
 
     true

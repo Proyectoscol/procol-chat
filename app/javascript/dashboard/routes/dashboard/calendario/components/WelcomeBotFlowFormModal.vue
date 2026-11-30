@@ -223,6 +223,12 @@ const stepTypeOptions = computed(() => [
     ),
   },
   {
+    value: 'acknowledge_reschedule',
+    label: t(
+      'CALENDARIO.WELCOME_BOT.FORM.STEP_TYPE_OPTIONS.ACKNOWLEDGE_RESCHEDULE'
+    ),
+  },
+  {
     value: 'handoff',
     label: t('CALENDARIO.WELCOME_BOT.FORM.STEP_TYPE_OPTIONS.HANDOFF'),
   },
@@ -406,7 +412,14 @@ const stepsForSubmit = () =>
     if (step.type === 'perform_cancellation' && step.waitlistKeyword.trim()) {
       payload.waitlist_keyword = step.waitlistKeyword.trim();
     }
-    if (['request_reschedule', 'handoff', 'notify'].includes(step.type)) {
+    if (
+      [
+        'request_reschedule',
+        'acknowledge_reschedule',
+        'handoff',
+        'notify',
+      ].includes(step.type)
+    ) {
       if (step.ackMessage.trim()) payload.ack_message = step.ackMessage.trim();
       if (step.ackMessageKey.trim())
         payload.ack_message_key = step.ackMessageKey.trim();
@@ -713,7 +726,12 @@ const submit = async () => {
 
           <template
             v-if="
-              ['request_reschedule', 'handoff', 'notify'].includes(step.type)
+              [
+                'request_reschedule',
+                'acknowledge_reschedule',
+                'handoff',
+                'notify',
+              ].includes(step.type)
             "
           >
             <TextArea

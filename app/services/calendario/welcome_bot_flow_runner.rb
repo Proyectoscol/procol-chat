@@ -179,6 +179,7 @@ class Calendario::WelcomeBotFlowRunner
     'perform_cancellation' => :perform_cancellation_step,
     'request_reschedule' => :perform_reschedule_step,
     'confirm_appointment' => :perform_confirmation_step,
+    'acknowledge_reschedule' => :perform_reschedule_acknowledgement_step,
     'handoff' => :perform_handoff_step
   }.freeze
 

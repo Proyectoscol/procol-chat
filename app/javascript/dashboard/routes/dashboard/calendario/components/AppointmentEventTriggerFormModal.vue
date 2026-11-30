@@ -385,7 +385,10 @@ const submit = async () => {
   const payload = {
     trigger_kind: triggerKind.value,
     target_status:
-      triggerKind.value === 'on_status_change' ? targetStatus.value : null,
+      triggerKind.value === 'on_status_change' ||
+      triggerKind.value === 'before_start'
+        ? targetStatus.value || null
+        : null,
     offset_minutes: offsetMinutesForSubmit(),
     service_ids: serviceIds.value,
     payer_kinds: payerKinds.value,
@@ -457,6 +460,13 @@ const submit = async () => {
         min="1"
         :label="t('CALENDARIO.TRIGGERS.FORM.OFFSET_MINUTES_LABEL')"
       />
+
+      <div v-if="triggerKind === 'before_start'" class="flex flex-col gap-1">
+        <label class="text-sm font-medium text-n-slate-12">
+          {{ t('CALENDARIO.TRIGGERS.FORM.TARGET_STATUS_BEFORE_START_LABEL') }}
+        </label>
+        <Select v-model="targetStatus" :options="targetStatusOptions" />
+      </div>
 
       <div
         v-if="triggerKind === 'on_status_change'"

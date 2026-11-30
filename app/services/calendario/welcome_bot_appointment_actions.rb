@@ -34,6 +34,8 @@ class Calendario::WelcomeBotAppointmentActions
   DEFAULT_HANDOFF_ACK_MESSAGE =
     '¡Gracias por adelantarnos tus datos! Ya se le notificó a recepción para que continúe con tu atención. ' \
     'Si necesitas algo más, escríbenos por este mismo medio.'.freeze
+  DEFAULT_RESCHEDULE_ACKNOWLEDGEMENT_MESSAGE =
+    '¡Gracias por confirmarnos! Te esperamos en tu nueva cita.'.freeze
 
   # Busca la cita futura del contacto -- SIEMPRE via conversation.contact,
   # nunca por telefono "a mano", para que sea imposible mostrarle a un
@@ -130,6 +132,27 @@ class Calendario::WelcomeBotAppointmentActions
     assign_available_agent if conversation.assignee_id.blank?
     create_private_note("Cita ##{appointment.id} confirmada por el paciente vía bot de bienvenida.")
     send_text_question('ask' => resolved_text(step, 'ack_message_key', 'ack_message', DEFAULT_CONFIRMATION_ACK_MESSAGE))
+
+    end_session!(session)
+  end
+
+  # Boton "Acepto el cambio" (pedido explicito del usuario 2026-11-30,
+  # pensado para la notificacion de reagendamiento -- on_reschedule). A
+  # diferencia de confirm_appointment, esto NUNCA toca el estado de la
+  # cita: el reagendado ya ocurrio del lado del personal, este boton solo
+  # deja constancia de que el paciente vio y acepto el cambio de horario.
+  # No requiere un estado especifico mas alla de "no definitivo" -- igual
+  # que el resto de acciones de sesion, una respuesta tardia sobre una cita
+  # ya cancelada/atendida/no_show se trata como cita no encontrada.
+  def perform_reschedule_acknowledgement_step(session, step)
+    appointment = located_appointment(session)
+    return handoff_for_missing_appointment(session, step) if appointment.blank?
+    return handoff_for_missing_appointment(session, step) unless cancellable_state?(appointment)
+
+    assign_available_agent if conversation.assignee_id.blank?
+    create_private_note("Cita ##{appointment.id}: el paciente aceptó el cambio de horario vía notificación de reagendamiento.")
+    send_text_question('ask' => resolved_text(step, 'ack_message_key', 'ack_message',
+                                              DEFAULT_RESCHEDULE_ACKNOWLEDGEMENT_MESSAGE))
 
     end_session!(session)
   end
