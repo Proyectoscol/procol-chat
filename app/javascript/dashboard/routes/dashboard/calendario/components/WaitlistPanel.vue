@@ -869,6 +869,7 @@ defineExpose({ fetchEntries });
           <ContactsForm
             ref="createContactFormRef"
             is-new-contact
+            require-phone
             @update="value => (newContact = value)"
           />
           <div class="flex items-center justify-end gap-2">

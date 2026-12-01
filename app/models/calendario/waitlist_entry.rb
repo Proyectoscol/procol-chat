@@ -63,6 +63,11 @@ class Calendario::WaitlistEntry < ApplicationRecord
   validate :specialty_belongs_to_account
   validate :contact_belongs_to_account
   validate :exactly_one_of_professional_or_specialty
+  # Pedido explicito del usuario: sin telefono no hay como avisarle al
+  # paciente cuando se libere un cupo. Solo al crear (on: :create) -- no
+  # retroactivo, para no romper la edicion de entradas ya existentes de
+  # contactos que entraron a la lista antes de esta regla.
+  validate :contact_has_phone_number, on: :create
 
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
   scope :for_specialty, ->(specialty_id) { where(specialty_id: specialty_id) }
@@ -94,5 +99,11 @@ class Calendario::WaitlistEntry < ApplicationRecord
     return if contact.account_id == account_id
 
     errors.add(:contact, :invalid)
+  end
+
+  def contact_has_phone_number
+    return if contact.blank? || contact.phone_number.present?
+
+    errors.add(:contact, 'debe tener un número de teléfono para poder ingresar a la lista de espera')
   end
 end

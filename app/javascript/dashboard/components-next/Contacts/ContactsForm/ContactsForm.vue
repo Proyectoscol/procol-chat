@@ -23,6 +23,15 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Pedido explicito del usuario: la lista de espera exige telefono siempre
+  // (incluido al crear el contacto desde esa misma pantalla) -- a diferencia
+  // del resto de superficies de este formulario, donde telefono sigue siendo
+  // opcional si ya se tiene el documento. Prop propia para no afectar
+  // Appointments/el panel de Contactos, que comparten este mismo componente.
+  requirePhone: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['update']);
@@ -101,6 +110,7 @@ const validationRules = {
   email: { email },
   documentType: { required: requiredIf(isDocumentRequired) },
   identifier: { required: requiredIf(isDocumentRequired) },
+  phoneNumber: { required: requiredIf(() => props.requirePhone) },
 };
 
 const v$ = useVuelidate(validationRules, state);
