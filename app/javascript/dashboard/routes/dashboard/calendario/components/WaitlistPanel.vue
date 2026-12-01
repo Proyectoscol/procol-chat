@@ -7,6 +7,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import Select from 'dashboard/components-next/select/Select.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ContactsForm from 'dashboard/components-next/Contacts/ContactsForm/ContactsForm.vue';
+import ContactForm from 'dashboard/routes/dashboard/conversation/contact/ContactForm.vue';
 import calendarioWaitlistEntriesAPI from 'dashboard/api/calendarioWaitlistEntries';
 import { classifyContactQuery } from '../helpers/classifyContactQuery';
 import { splitName } from '@chatwoot/utils';
@@ -48,6 +49,8 @@ const professionals = useMapGetter('calendarioProfessionals/getProfessionals');
 const services = useMapGetter('calendarioServices/getServices');
 const specialties = useMapGetter('calendarioSpecialties/getSpecialties');
 const contactResults = useMapGetter('contacts/getContacts');
+const getContactById = useMapGetter('contacts/getContact');
+const contactUiFlags = useMapGetter('contacts/getUIFlags');
 const waitlistNotes = useMapGetter('calendarioWaitlistNotes/getWaitlistNotes');
 const notesUiFlags = useMapGetter('calendarioWaitlistNotes/getUIFlags');
 
@@ -300,6 +303,37 @@ const showCreateContactForm = ref(false);
 const createContactFormRef = ref(null);
 const newContact = ref(null);
 const isCreatingContact = ref(false);
+// Mismo patron que AppointmentFormContent.vue: una vez elegido/creado el
+// contacto, se puede confirmar/editar sus datos (documento, telefonos, EPS)
+// aqui mismo sin salir del panel -- pedido explicito del usuario ("si el
+// cliente ya lo selecciono, deberia darme la posibilidad de editarlo").
+const isEditingContact = ref(false);
+const selectedContact = computed(() =>
+  selectedContactId.value ? getContactById.value(selectedContactId.value) : null
+);
+// El contacto puede llegar seleccionado (resultado de busqueda, o solo el
+// contact_id de una entrada existente) sin su registro completo en el
+// store -- se trae antes de poder editarlo aqui mismo. payer_id ===
+// undefined es la senal de "vino incompleto" (contacts/search no trae ese
+// campo, contacts/show si).
+const ensureContactLoaded = contactId => {
+  if (!contactId) return;
+  if (getContactById.value(contactId)?.payer_id !== undefined) return;
+  store.dispatch('contacts/show', { id: contactId });
+};
+const onContactFormSubmit = async contactItem => {
+  await store.dispatch('contacts/update', contactItem);
+};
+// Mientras el sub-formulario de "crear contacto" esta abierto y TODAVIA no
+// se ha creado/seleccionado un contacto real, el resto del formulario
+// (servicio, profesional/especialidad, notas, envio de confirmacion,
+// boton final) se ve deshabilitado -- pedido explicito del usuario: en la
+// practica el personal confundia el boton "Crear contacto" (que guarda al
+// PACIENTE) con el boton final "Agregar a la lista" (que guarda la
+// ENTRADA), y saltaban directo a este ultimo sin completar el primero.
+const contactStepPending = computed(
+  () => showCreateContactForm.value && !selectedContactId.value
+);
 
 const openCreateContactForm = () => {
   const classified = classifyContactQuery(contactQuery.value);
@@ -370,6 +404,8 @@ const resetAddForm = () => {
   isDuplicate.value = false;
   pendingDuplicateConfirm.value = false;
   showCreateContactForm.value = false;
+  isEditingContact.value = false;
+  ensureContactLoaded(props.presetContact?.id);
 };
 
 // Con presetContact, el contacto ya quedo elegido desde la conversacion --
@@ -413,6 +449,7 @@ const openEditForm = entry => {
   newEntrySpecialtyId.value = entry.specialty_id || '';
   newEntryNotes.value = entry.notes || '';
   showAddForm.value = true;
+  ensureContactLoaded(entry.contact_id);
 };
 
 const onContactQueryInput = () => {
@@ -429,6 +466,8 @@ const selectContact = contact => {
   selectedContactId.value = contact.id;
   selectedContactName.value = contact.name;
   contactQuery.value = contact.name;
+  isEditingContact.value = false;
+  ensureContactLoaded(contact.id);
 };
 
 const createContactInline = async () => {
@@ -953,11 +992,19 @@ defineExpose({ fetchEntries });
           }}
         </button>
 
+        <!-- Pedido explicito del usuario: "debería que todo aparezca en
+        gris clarito... hasta que evidentemente le cree el paciente" -- este
+        sub-formulario tiene su PROPIO boton de guardar ("Crear contacto",
+        que guarda al PACIENTE), distinto del boton final del modal
+        ("Agregar a la lista", que guarda la ENTRADA). En la practica el
+        personal confundia uno con el otro y saltaba directo al final sin
+        completar este paso -- se resalta con un borde de color mientras
+        sigue pendiente, para que sea obvio que hay que terminarlo primero. -->
         <div
           v-if="showCreateContactForm"
-          class="flex flex-col gap-3 rounded-lg border border-n-weak p-3"
+          class="flex flex-col gap-3 rounded-lg border-2 border-n-amber-7 bg-n-amber-2 p-3"
         >
-          <p class="text-xs text-n-slate-11">
+          <p class="text-xs font-medium text-n-amber-11">
             {{ t('CALENDARIO.APPOINTMENTS.FORM.CREATE_CONTACT_TITLE') }}
           </p>
           <ContactsForm
@@ -986,101 +1033,146 @@ defineExpose({ fetchEntries });
           </div>
         </div>
 
-        <label class="text-xs text-n-slate-11">{{
-          t('CALENDARIO.WAITLIST.ADD_FORM.SERVICE_LABEL')
-        }}</label>
-        <Select v-model="newEntryServiceId" :options="serviceOptions" />
+        <!-- Una vez hay un contacto elegido/creado, se puede confirmar o
+        editar sus datos (documento, telefonos, EPS) aqui mismo -- pedido
+        explicito del usuario: "si el cliente ya lo seleccionó, debería
+        darme la posibilidad de editarlo". Mismo patron que
+        AppointmentFormContent.vue. -->
+        <div
+          v-if="selectedContact && selectedContact.id && !showCreateContactForm"
+          class="flex flex-col gap-2 rounded-lg border border-n-weak p-3"
+        >
+          <ContactForm
+            v-if="isEditingContact"
+            :contact="selectedContact"
+            :in-progress="contactUiFlags.isUpdating"
+            :on-submit="onContactFormSubmit"
+            @success="isEditingContact = false"
+            @cancel="isEditingContact = false"
+          />
+          <div v-else class="flex items-start justify-between gap-2">
+            <div class="flex flex-col gap-0.5 text-xs text-n-slate-11">
+              <span v-if="selectedContact.identifier">{{
+                selectedContact.identifier
+              }}</span>
+              <span v-if="selectedContact.phone_number">{{
+                selectedContact.phone_number
+              }}</span>
+              <span v-if="selectedContact.payer_name">{{
+                selectedContact.payer_name
+              }}</span>
+            </div>
+            <Button
+              faded
+              slate
+              size="sm"
+              icon="i-woot-edit-pen"
+              type="button"
+              @click="isEditingContact = true"
+            />
+          </div>
+        </div>
 
-        <!-- Alterna profesional/especialidad -- pedido explicito: pacientes
+        <div
+          class="flex flex-col gap-2 transition-opacity"
+          :class="{ 'opacity-40 pointer-events-none': contactStepPending }"
+        >
+          <label class="text-xs text-n-slate-11">{{
+            t('CALENDARIO.WAITLIST.ADD_FORM.SERVICE_LABEL')
+          }}</label>
+          <Select v-model="newEntryServiceId" :options="serviceOptions" />
+
+          <!-- Alterna profesional/especialidad -- pedido explicito: pacientes
         de primera vez que no les importa con cual doctor de la especialidad
         los atiendan. Nunca ambos a la vez. -->
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="flex-1 h-7 rounded-lg text-xs font-medium border"
-            :class="
-              assigneeMode === 'professional'
-                ? 'bg-n-brand text-white border-n-brand'
-                : 'bg-transparent text-n-slate-11 border-n-weak'
-            "
-            @click="assigneeMode = 'professional'"
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="flex-1 h-7 rounded-lg text-xs font-medium border"
+              :class="
+                assigneeMode === 'professional'
+                  ? 'bg-n-brand text-white border-n-brand'
+                  : 'bg-transparent text-n-slate-11 border-n-weak'
+              "
+              @click="assigneeMode = 'professional'"
+            >
+              {{ t('CALENDARIO.WAITLIST.ADD_FORM.PROFESSIONAL_LABEL') }}
+            </button>
+            <button
+              type="button"
+              class="flex-1 h-7 rounded-lg text-xs font-medium border"
+              :class="
+                assigneeMode === 'specialty'
+                  ? 'bg-n-brand text-white border-n-brand'
+                  : 'bg-transparent text-n-slate-11 border-n-weak'
+              "
+              @click="assigneeMode = 'specialty'"
+            >
+              {{ t('CALENDARIO.WAITLIST.ADD_FORM.SPECIALTY_LABEL') }}
+            </button>
+          </div>
+          <Select
+            v-if="assigneeMode === 'professional'"
+            v-model="newEntryProfessionalId"
+            :options="professionalOptions"
+          />
+          <Select
+            v-else
+            v-model="newEntrySpecialtyId"
+            :options="specialtyOptions"
+          />
+
+          <!-- Alerta de duplicado -- pedido explicito del usuario. -->
+          <p
+            v-if="isDuplicate"
+            class="flex items-center gap-1.5 text-xs font-medium text-n-ruby-11 bg-n-ruby-3 rounded-lg px-2.5 py-2"
           >
-            {{ t('CALENDARIO.WAITLIST.ADD_FORM.PROFESSIONAL_LABEL') }}
-          </button>
-          <button
-            type="button"
-            class="flex-1 h-7 rounded-lg text-xs font-medium border"
-            :class="
-              assigneeMode === 'specialty'
-                ? 'bg-n-brand text-white border-n-brand'
-                : 'bg-transparent text-n-slate-11 border-n-weak'
-            "
-            @click="assigneeMode = 'specialty'"
-          >
-            {{ t('CALENDARIO.WAITLIST.ADD_FORM.SPECIALTY_LABEL') }}
-          </button>
-        </div>
-        <Select
-          v-if="assigneeMode === 'professional'"
-          v-model="newEntryProfessionalId"
-          :options="professionalOptions"
-        />
-        <Select
-          v-else
-          v-model="newEntrySpecialtyId"
-          :options="specialtyOptions"
-        />
+            <span class="i-lucide-alert-triangle size-3.5 flex-shrink-0" />
+            {{ t('CALENDARIO.WAITLIST.ADD_FORM.DUPLICATE_WARNING') }}
+          </p>
 
-        <!-- Alerta de duplicado -- pedido explicito del usuario. -->
-        <p
-          v-if="isDuplicate"
-          class="flex items-center gap-1.5 text-xs font-medium text-n-ruby-11 bg-n-ruby-3 rounded-lg px-2.5 py-2"
-        >
-          <span class="i-lucide-alert-triangle size-3.5 flex-shrink-0" />
-          {{ t('CALENDARIO.WAITLIST.ADD_FORM.DUPLICATE_WARNING') }}
-        </p>
+          <label class="text-xs text-n-slate-11">{{
+            t('CALENDARIO.WAITLIST.ADD_FORM.NOTES_LABEL')
+          }}</label>
+          <textarea
+            v-model="newEntryNotes"
+            rows="2"
+            class="w-full rounded-lg border border-n-weak bg-transparent px-3 py-2 text-sm"
+          />
 
-        <label class="text-xs text-n-slate-11">{{
-          t('CALENDARIO.WAITLIST.ADD_FORM.NOTES_LABEL')
-        }}</label>
-        <textarea
-          v-model="newEntryNotes"
-          rows="2"
-          class="w-full rounded-lg border border-n-weak bg-transparent px-3 py-2 text-sm"
-        />
-
-        <!-- Opcional: a veces se agrega a alguien a la lista de espera para
+          <!-- Opcional: a veces se agrega a alguien a la lista de espera para
         agendarle cita de inmediato despues -- pedido explicito del usuario.
         Solo aplica al crear (el mensaje se manda una sola vez, al crear la
         entrada; editar nunca reenvia nada). -->
-        <label
-          v-if="!editingEntryId"
-          class="flex items-center gap-2 text-xs text-n-slate-11"
-        >
-          <input v-model="sendConfirmationMessage" type="checkbox" />
-          {{ t('CALENDARIO.WAITLIST.ADD_FORM.SEND_CONFIRMATION_LABEL') }}
-        </label>
+          <label
+            v-if="!editingEntryId"
+            class="flex items-center gap-2 text-xs text-n-slate-11"
+          >
+            <input v-model="sendConfirmationMessage" type="checkbox" />
+            {{ t('CALENDARIO.WAITLIST.ADD_FORM.SEND_CONFIRMATION_LABEL') }}
+          </label>
 
-        <div class="flex items-center justify-end gap-2 mt-1">
-          <Button
-            faded
-            slate
-            size="sm"
-            type="button"
-            :label="t('CALENDARIO.APPOINTMENTS.FORM.CANCEL')"
-            @click="closeAddForm"
-          />
-          <Button
-            size="sm"
-            :label="
-              editingEntryId
-                ? t('CALENDARIO.WAITLIST.ADD_FORM.SAVE')
-                : t('CALENDARIO.WAITLIST.ADD_FORM.SUBMIT')
-            "
-            :is-loading="isCreatingEntry"
-            :disabled="isAddFormInvalid || isCreatingEntry"
-            @click="submitAddEntry"
-          />
+          <div class="flex items-center justify-end gap-2 mt-1">
+            <Button
+              faded
+              slate
+              size="sm"
+              type="button"
+              :label="t('CALENDARIO.APPOINTMENTS.FORM.CANCEL')"
+              @click="closeAddForm"
+            />
+            <Button
+              size="sm"
+              :label="
+                editingEntryId
+                  ? t('CALENDARIO.WAITLIST.ADD_FORM.SAVE')
+                  : t('CALENDARIO.WAITLIST.ADD_FORM.SUBMIT')
+              "
+              :is-loading="isCreatingEntry"
+              :disabled="isAddFormInvalid || isCreatingEntry"
+              @click="submitAddEntry"
+            />
+          </div>
         </div>
       </div>
     </woot-modal>
