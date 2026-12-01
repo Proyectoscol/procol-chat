@@ -368,7 +368,8 @@
       "TITLE": "Mensajería",
       "NOTIFICATIONS": "Notificaciones",
       "WELCOME_BOT": "Bot de bienvenida",
-      "TEMPLATES": "Biblioteca de plantillas"
+      "TEMPLATES": "Biblioteca de plantillas",
+      "WAITLIST_CONFIRMATION": "Confirmación de lista de espera"
     },
     "ONGOING": "En Curso",
     "ONE_OFF": "One Off",

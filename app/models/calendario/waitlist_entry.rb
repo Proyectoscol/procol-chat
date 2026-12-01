@@ -69,6 +69,8 @@ class Calendario::WaitlistEntry < ApplicationRecord
   # contactos que entraron a la lista antes de esta regla.
   validate :contact_has_phone_number, on: :create
 
+  after_create :send_confirmation_message
+
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
   scope :for_specialty, ->(specialty_id) { where(specialty_id: specialty_id) }
 
@@ -120,5 +122,14 @@ class Calendario::WaitlistEntry < ApplicationRecord
     return if contact.blank? || contact.phone_number.present?
 
     errors.add(:contact, 'debe tener un número de teléfono para poder ingresar a la lista de espera')
+  end
+
+  # Nunca debe impedir que la entrada se cree -- un fallo de envio (o de
+  # configuracion, ej. nadie configuro Calendario::WaitlistConfirmationSetting
+  # todavia) es un problema de mensajeria, no de la lista de espera en si.
+  def send_confirmation_message
+    Calendario::WaitlistConfirmationSender.new(waitlist_entry: self).perform
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: account).capture_exception
   end
 end

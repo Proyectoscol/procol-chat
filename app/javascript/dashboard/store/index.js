@@ -21,6 +21,7 @@ import calendarioServices from './modules/calendarioServices';
 import calendarioSpecialties from './modules/calendarioSpecialties';
 import calendarioWaitlistEntries from './modules/calendarioWaitlistEntries';
 import calendarioWaitlistNotes from './modules/calendarioWaitlistNotes';
+import calendarioWaitlistConfirmationSetting from './modules/calendarioWaitlistConfirmationSetting';
 import calendarioWelcomeBotFlows from './modules/calendarioWelcomeBotFlows';
 import calendarioMessageTemplates from './modules/calendarioMessageTemplates';
 import campaigns from './modules/campaigns';
@@ -100,6 +101,7 @@ export default createStore({
     calendarioSpecialties,
     calendarioWaitlistEntries,
     calendarioWaitlistNotes,
+    calendarioWaitlistConfirmationSetting,
     calendarioWelcomeBotFlows,
     calendarioMessageTemplates,
     campaigns,

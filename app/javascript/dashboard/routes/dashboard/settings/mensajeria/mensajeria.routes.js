@@ -4,6 +4,7 @@ import MensajeriaPageRouteView from './MensajeriaPageRouteView.vue';
 import CalendarioNotificationsPage from '../../calendario/pages/CalendarioNotificationsPage.vue';
 import CalendarioWelcomeBotFlowsPage from '../../calendario/pages/CalendarioWelcomeBotFlowsPage.vue';
 import CalendarioTemplateLibraryPage from '../../calendario/pages/CalendarioTemplateLibraryPage.vue';
+import CalendarioWaitlistConfirmationPage from '../../calendario/pages/CalendarioWaitlistConfirmationPage.vue';
 
 const adminMeta = { permissions: ['administrator'] };
 
@@ -37,6 +38,12 @@ const mensajeriaRoutes = {
           name: 'mensajeria_message_templates_index',
           meta: adminMeta,
           component: CalendarioTemplateLibraryPage,
+        },
+        {
+          path: 'waitlist-confirmation',
+          name: 'mensajeria_waitlist_confirmation_index',
+          meta: adminMeta,
+          component: CalendarioWaitlistConfirmationPage,
         },
       ],
     },

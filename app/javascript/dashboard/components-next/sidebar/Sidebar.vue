@@ -726,6 +726,11 @@ const rawMenuItems = computed(() => {
               label: t('SIDEBAR.MENSAJERIA.TEMPLATES'),
               to: accountScopedRoute('mensajeria_message_templates_index'),
             },
+            {
+              name: 'Mensajeria Waitlist Confirmation',
+              label: t('SIDEBAR.MENSAJERIA.WAITLIST_CONFIRMATION'),
+              to: accountScopedRoute('mensajeria_waitlist_confirmation_index'),
+            },
           ],
         },
         // {
