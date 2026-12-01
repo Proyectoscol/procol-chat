@@ -2,7 +2,8 @@
 
 Branch: `calendario`
 Fecha: 2026-11-30
-Estado: **Implementado y verificado en local. Falta commit/push/deploy.**
+Estado: **Implementado, commiteado, migrado y desplegado en producción** (commit
+`23f37ba20`, digest `sha256:490d45e1...f5919ca`, 2026-12-01).
 
 ## Pedido original del usuario
 
@@ -126,20 +127,19 @@ Claves nuevas en `CALENDARIO.WAITLIST` (`es` y `en` de `calendario.json`):
 
 ## Qué falta
 
-- **Commit + push + deploy.** Todo el trabajo de esta sesión (migraciones,
-  modelos, controllers, policy, rutas, store/API de frontend, componentes
-  Vue, i18n) está en el working tree local sin commitear. Falta:
-  1. Correr la migración en producción (`allow_specialty_on_calendario_waitlist_entries`
-     y `create_calendario_waitlist_notes`).
-  2. Build + deploy por digest a `urologyn_chatwoot-urologyn` y
-     `urologyn_chatwoot-sidekiq-urologyn` (mismo flujo que el resto de la
-     sesión: push → esperar build de GitHub Actions → pull por digest exacto
-     en el VPS → `docker service update --force`).
+- **Commit + push + deploy.** ✅ Hecho: commit `23f37ba20` en `calendario`,
+  build de GitHub Actions exitoso, migraciones (`allow_specialty_on_calendario_waitlist_entries`
+  y `create_calendario_waitlist_notes`) corridas contra la base de producción
+  usando un contenedor efímero con la imagen nueva, y ambos servicios
+  (`urologyn_chatwoot-urologyn`, `urologyn_chatwoot-sidekiq-urologyn`)
+  confirmados corriendo el digest exacto `sha256:490d45e1...f5919ca` sin
+  errores en logs.
 - **Prueba end-to-end del escenario de especialidad compartida** (crear una
   entrada de especialidad Ginecología y confirmar que aparece en la pestaña
   de Dra. Cano Y en la de Dr. Espitia): se verificó el toggle del formulario
   y la lógica de backend/frontend por separado, pero no se probó creando una
-  entrada real y mirando las dos pestañas una al lado de la otra.
+  entrada real y mirando las dos pestañas una al lado de la otra. Queda
+  pendiente probarlo en producción con datos reales.
 - **No relacionado con esta tarea, pendiente de otra conversación**: la
   plantilla de WhatsApp `cita_reprogramada_v5` (botones "Acepto el cambio" /
   "Tengo una inquietud") sigue esperando aprobación de Meta; una vez
