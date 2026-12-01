@@ -36,7 +36,12 @@
 class Calendario::AppointmentEventTrigger < ApplicationRecord
   self.table_name = 'calendario_appointment_event_triggers'
 
-  TRIGGER_KINDS = %w[on_create on_status_change before_start on_reschedule].freeze
+  # on_waitlist_entry_create: unico kind que NO corre contra una
+  # Calendario::Appointment -- corre contra una Calendario::WaitlistEntry
+  # (ver Calendario::WaitlistEntryTriggerRunner, disparado desde
+  # WaitlistEntry#after_create). Vive en la misma tabla/UI de "Cuando se
+  # envia" en vez de un mecanismo aparte -- pedido explicito del usuario.
+  TRIGGER_KINDS = %w[on_create on_status_change before_start on_reschedule on_waitlist_entry_create].freeze
   TARGET_STATUSES = %w[pending confirmed attended no_show cancelled].freeze
 
   belongs_to :account
@@ -55,16 +60,17 @@ class Calendario::AppointmentEventTrigger < ApplicationRecord
   # en Calendario::AppointmentTriggerRunner), que no permite dos plantillas
   # DISTINTAS para el mismo offset segun el estado real de la cita.
   validates :target_status, inclusion: { in: TARGET_STATUSES }, allow_blank: true, if: :before_start?
-  validates :target_status, absence: true, if: -> { on_create? || on_reschedule? }
+  validates :target_status, absence: true, if: -> { on_create? || on_reschedule? || on_waitlist_entry_create? }
   validates :offset_minutes, presence: true, numericality: { greater_than: 0 }, if: :before_start?
   # Para on_status_change: minutos DESPUES del cambio de estado antes de
   # mandar el mensaje (ej. "atendida" o "no_show" un rato despues, no al
   # instante) -- pedido explicito del usuario. En blanco = 0 = instantaneo.
   validates :offset_minutes, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true, if: :on_status_change?
-  # on_reschedule siempre es instantaneo -- avisar del cambio de fecha unos
-  # minutos despues no tiene el mismo sentido que demorar un cambio de
-  # estado, asi que no se expone un delay configurable para este tipo.
-  validates :offset_minutes, absence: true, if: -> { on_create? || on_reschedule? }
+  # on_reschedule y on_waitlist_entry_create siempre son instantaneos --
+  # avisar unos minutos despues no tiene el mismo sentido que demorar un
+  # cambio de estado, asi que no se expone un delay configurable para
+  # ninguno de los dos.
+  validates :offset_minutes, absence: true, if: -> { on_create? || on_reschedule? || on_waitlist_entry_create? }
   validate :inbox_belongs_to_account
   validate :services_belong_to_account
   validate :payer_kinds_are_valid
@@ -88,6 +94,10 @@ class Calendario::AppointmentEventTrigger < ApplicationRecord
     trigger_kind == 'on_reschedule'
   end
 
+  def on_waitlist_entry_create?
+    trigger_kind == 'on_waitlist_entry_create'
+  end
+
   # En blanco (nil) para on_status_change = 0 = instantaneo.
   def delay_minutes
     offset_minutes.to_i
@@ -98,6 +108,15 @@ class Calendario::AppointmentEventTrigger < ApplicationRecord
   def applies_to?(appointment)
     (service_ids.blank? || service_ids.include?(appointment.service_id)) &&
       (payer_kinds.blank? || payer_kinds.include?(appointment.effective_payer&.kind))
+  end
+
+  # Equivalente de #applies_to? para Calendario::WaitlistEntry -- no hay
+  # payer_id propio de la entrada (a diferencia de Appointment#effective_payer),
+  # el filtro de pagador siempre compara contra la afiliacion general del
+  # contacto.
+  def applies_to_waitlist_entry?(waitlist_entry)
+    (service_ids.blank? || service_ids.include?(waitlist_entry.service_id)) &&
+      (payer_kinds.blank? || payer_kinds.include?(waitlist_entry.contact&.payer&.kind))
   end
 
   def services

@@ -78,6 +78,9 @@ const kindLabel = trigger => {
   if (trigger.trigger_kind === 'on_reschedule') {
     return t('CALENDARIO.TRIGGERS.KIND_VALUES.ON_RESCHEDULE');
   }
+  if (trigger.trigger_kind === 'on_waitlist_entry_create') {
+    return t('CALENDARIO.TRIGGERS.KIND_VALUES.ON_WAITLIST_ENTRY_CREATE');
+  }
   return t('CALENDARIO.TRIGGERS.KIND_VALUES.ON_CREATE');
 };
 

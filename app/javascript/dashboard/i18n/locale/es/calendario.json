@@ -11,8 +11,7 @@
       "STATS": "Estadísticas",
       "TRIGGERS": "Notificaciones",
       "WELCOME_BOT": "Bot de bienvenida",
-      "TEMPLATE_LIBRARY": "Biblioteca de plantillas",
-      "WAITLIST_CONFIRMATION": "Confirmación de lista de espera"
+      "TEMPLATE_LIBRARY": "Biblioteca de plantillas"
     },
     "WELCOME_BOT_TRIGGER": {
       "DESCRIPTION": "Arranca manualmente un flujo de bot para este contacto -- mismo comportamiento que si hubiera escrito ahora: envía el primer paso de verdad, con recordatorios si no responde.",
@@ -342,24 +341,6 @@
       "DAYS_WAITING_ONE": "{count} día en espera",
       "DAYS_WAITING_OTHER": "{count} días en espera",
       "DAYS_WAITING_SHORT": "{count}d",
-      "CONFIRMATION": {
-        "DESCRIPTION": "Envía un mensaje de WhatsApp automático cuando alguien queda registrado en la lista de espera, indicando el servicio y el profesional o la especialidad. Mientras el modo de prueba esté activo, se deja una nota privada en la conversación en vez de enviar un mensaje real.",
-        "INBOX_LABEL": "Bandeja de WhatsApp",
-        "INBOX_PLACEHOLDER": "Selecciona una bandeja...",
-        "TEMPLATE_LABEL": "Plantilla de Twilio",
-        "TEMPLATE_PLACEHOLDER": "Selecciona una plantilla...",
-        "NO_TEMPLATES": "Esta bandeja no tiene plantillas de contenido aprobadas todavía.",
-        "VARIABLES_LABEL": "Variables de la plantilla",
-        "VARIABLE_PLACEHOLDER": "Selecciona un campo...",
-        "ACTIVE_LABEL": "Activa",
-        "TEST_MODE_LABEL": "Modo de prueba",
-        "TEST_MODE_HINT": "Mientras esté marcado, nunca sale un mensaje real -- solo una nota privada de prueba en la conversación.",
-        "TEST_MODE_FORCED_HINT": "Elige una plantilla de Twilio para poder desactivar el modo de prueba.",
-        "SAVE_BUTTON": "Guardar",
-        "SAVE_SUCCESS": "Configuración guardada",
-        "SAVE_ERROR": "No se pudo guardar la configuración",
-        "FETCH_ERROR": "No se pudo cargar la configuración"
-      },
       "FILTERS": {
         "ORIGIN_LABEL": "Origen",
         "ORIGIN_ALL": "Todos",
@@ -654,7 +635,8 @@
         "ON_STATUS_CHANGE": "Al cambiar el estado a \"{status}\"",
         "ON_STATUS_CHANGE_DELAYED": "Al cambiar el estado a \"{status}\" ({minutes} min después)",
         "BEFORE_START": "{minutes} min antes de la cita",
-        "ON_RESCHEDULE": "Cuando se reagenda la cita"
+        "ON_RESCHEDULE": "Cuando se reagenda la cita",
+        "ON_WAITLIST_ENTRY_CREATE": "Al ingresar a la lista de espera"
       },
       "STATUS": {
         "ACTIVE": "Activa",
@@ -674,7 +656,8 @@
           "ON_CREATE": "Al crear la cita",
           "ON_STATUS_CHANGE": "Al cambiar el estado de la cita",
           "BEFORE_START": "Antes de que empiece la cita (recordatorio)",
-          "ON_RESCHEDULE": "Se reagenda la fecha/hora de la cita"
+          "ON_RESCHEDULE": "Se reagenda la fecha/hora de la cita",
+          "ON_WAITLIST_ENTRY_CREATE": "Al ingresar a la lista de espera"
         },
         "TARGET_STATUS_LABEL": "Nuevo estado",
         "TARGET_STATUS_BEFORE_START_LABEL": "Solo si el estado actual es (opcional)",

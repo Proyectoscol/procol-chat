@@ -1,44 +1,38 @@
-# Envia (o deja nota de prueba) la confirmacion de "quedaste en lista de
-# espera" -- checklist: "Enviar confirmacion al ingresar a la lista. Indicar
-# por WhatsApp el servicio solicitado y el profesional o la especialidad que
-# quedo registrada." Un solo registro de configuracion por cuenta (ver
-# Calendario::WaitlistConfirmationSetting), no una lista de disparadores
-# como Calendario::AppointmentEventTrigger -- aqui solo hay UN evento posible
-# (crear la entrada).
+# Equivalente de Calendario::AppointmentTriggerRunner pero para
+# Calendario::WaitlistEntry -- un unico evento posible (crear la entrada),
+# asi que no necesita la maquinaria de reservas/occurrence_token de
+# AppointmentTriggerFiring (eso existe para proteger contra reintentos y
+# reagendados/cambios de estado repetidos, que no aplican aqui: una entrada
+# de lista de espera se crea una sola vez).
 #
-# Mismo patron que Calendario::AppointmentTriggerRunner: nunca bloquea la
-# creacion de la entrada si falla (se llama desde un after_create, con
-# rescue en el caller), test_mode deja nota privada en vez de mandar de
+# Mismas garantias que el runner de citas: nunca bloquea la creacion de la
+# entrada si falla (el caller, WaitlistEntry#send_confirmation_message, ya
+# tiene su propio rescue), test_mode deja nota privada en vez de mandar de
 # verdad, y un fallo real deja nota privada pidiendo seguimiento manual.
-class Calendario::WaitlistConfirmationSender
-  pattr_initialize [:waitlist_entry!]
+class Calendario::WaitlistEntryTriggerRunner
+  pattr_initialize [:trigger!, :waitlist_entry!]
 
   def perform
-    return unless setting&.active? && setting.content_sid.present?
+    return unless trigger.active?
+    return unless trigger.applies_to_waitlist_entry?(waitlist_entry)
     return if contact.phone_number.blank?
 
-    setting.test_mode? ? create_private_note : send_real_message
+    trigger.test_mode? ? create_private_note.present? : send_template_message
   end
 
   private
 
+  delegate :inbox, to: :trigger
   delegate :account, to: :waitlist_entry
   delegate :contact, to: :waitlist_entry
-
-  def setting
-    @setting ||= account.calendario_waitlist_confirmation_setting
-  end
-
-  def inbox
-    setting.inbox
-  end
 
   def drop
     @drop ||= Calendario::WaitlistEntryDrop.new(waitlist_entry)
   end
 
   def resolve_content_variables
-    setting.variable_mapping.transform_values { |expression| render_liquid_expression(expression) }
+    mapping = trigger.template_params['variable_mapping'] || {}
+    mapping.transform_values { |expression| render_liquid_expression(expression) }
   end
 
   def render_liquid_expression(expression)
@@ -50,8 +44,9 @@ class Calendario::WaitlistConfirmationSender
   end
 
   def find_or_create_conversation
-    contact_inbox = contact.contact_inboxes.find_by(inbox_id: inbox.id) ||
-                    ContactInboxBuilder.new(contact: contact, inbox: inbox).perform
+    contact_inbox = contact.contact_inboxes.find_by(inbox_id: inbox.id) || ContactInboxBuilder.new(
+      contact: contact, inbox: inbox
+    ).perform
     return if contact_inbox.blank?
 
     existing = if inbox.lock_to_single_conversation
@@ -64,8 +59,8 @@ class Calendario::WaitlistConfirmationSender
   end
 
   def preview_text
-    "Confirmacion de lista de espera para #{contact.name}: servicio #{drop.service_name}, " \
-      "#{drop.professional_name.presence || drop.specialty_name}."
+    "#{trigger.template_params['friendly_name'].presence || 'Confirmación de lista de espera'} -- " \
+      "#{contact.name}: #{drop.service_name}, #{drop.professional_name.presence || drop.specialty_name}."
   end
 
   def create_private_note
@@ -74,22 +69,22 @@ class Calendario::WaitlistConfirmationSender
 
     conversation.messages.create!(
       account: account, inbox: inbox, sender: Current.user, private: true, message_type: :outgoing,
-      content: "[PRUEBA -- confirmacion de lista de espera en modo de prueba, nunca se envio un mensaje real]\n\n#{preview_text}"
+      content: "[PRUEBA -- este disparador esta en modo de prueba, nunca se envio un mensaje real]\n\n#{preview_text}"
     )
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: account).capture_exception
   end
 
-  def send_real_message
+  def send_template_message
     conversation = find_or_create_conversation
-    return if conversation.blank?
+    return false if conversation.blank?
 
     message = conversation.messages.build(
       account: account, inbox: inbox, message_type: :outgoing,
-      content: setting.friendly_name.presence || preview_text, content_attributes: { skip_send_reply: true }
+      content: preview_text, content_attributes: { skip_send_reply: true }
     )
     result = Twilio::SendOnTwilioService.new(message: message).send_csat_template_message(
-      phone_number: conversation.contact_inbox.source_id, content_sid: setting.content_sid,
+      phone_number: conversation.contact_inbox.source_id, content_sid: trigger.template_params['content_sid'],
       content_variables: resolve_content_variables
     )
     apply_send_result(message, result)
@@ -101,6 +96,7 @@ class Calendario::WaitlistConfirmationSender
     message.status = :failed unless success
     message.save!
     warn_send_failed(message.conversation, result) unless success
+    success
   end
 
   def warn_send_failed(conversation, result)

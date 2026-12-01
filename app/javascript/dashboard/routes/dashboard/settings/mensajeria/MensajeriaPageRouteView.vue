@@ -24,10 +24,6 @@ const tabs = computed(() => [
     name: 'mensajeria_message_templates_index',
     label: t('CALENDARIO.TABS.TEMPLATE_LIBRARY'),
   },
-  {
-    name: 'mensajeria_waitlist_confirmation_index',
-    label: t('CALENDARIO.TABS.WAITLIST_CONFIRMATION'),
-  },
 ]);
 
 const isActive = name => route.name === name;

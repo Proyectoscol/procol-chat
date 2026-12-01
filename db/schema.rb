@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_12_01_130000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_01_140000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -672,21 +672,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_01_130000) do
     t.datetime "updated_at", null: false
     t.index ["account_id", "name"], name: "index_calendario_specialties_on_account_and_name", unique: true
     t.index ["account_id"], name: "index_calendario_specialties_on_account_id"
-  end
-
-  create_table "calendario_waitlist_confirmation_settings", force: :cascade do |t|
-    t.bigint "account_id", null: false
-    t.bigint "inbox_id", null: false
-    t.string "content_sid"
-    t.string "friendly_name"
-    t.jsonb "variable_mapping", default: {}, null: false
-    t.boolean "active", default: true, null: false
-    t.boolean "test_mode", default: true, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["account_id"], name: "idx_waitlist_confirmation_settings_on_account", unique: true
-    t.index ["account_id"], name: "index_calendario_waitlist_confirmation_settings_on_account_id"
-    t.index ["inbox_id"], name: "index_calendario_waitlist_confirmation_settings_on_inbox_id"
   end
 
   create_table "calendario_waitlist_entries", force: :cascade do |t|
@@ -2465,8 +2450,6 @@ ActiveRecord::Schema[7.1].define(version: 2026_12_01_130000) do
   add_foreign_key "calendario_service_professionals", "calendario_services", column: "service_id", on_delete: :cascade
   add_foreign_key "calendario_services", "accounts", on_delete: :cascade
   add_foreign_key "calendario_specialties", "accounts", on_delete: :cascade
-  add_foreign_key "calendario_waitlist_confirmation_settings", "accounts", on_delete: :cascade
-  add_foreign_key "calendario_waitlist_confirmation_settings", "inboxes", on_delete: :cascade
   add_foreign_key "calendario_waitlist_entries", "accounts", on_delete: :cascade
   add_foreign_key "calendario_waitlist_entries", "calendario_appointments", column: "fulfilled_by_appointment_id", on_delete: :nullify
   add_foreign_key "calendario_waitlist_entries", "calendario_professionals", column: "professional_id", on_delete: :cascade

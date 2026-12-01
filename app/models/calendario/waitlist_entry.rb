@@ -124,11 +124,21 @@ class Calendario::WaitlistEntry < ApplicationRecord
     errors.add(:contact, 'debe tener un número de teléfono para poder ingresar a la lista de espera')
   end
 
-  # Nunca debe impedir que la entrada se cree -- un fallo de envio (o de
-  # configuracion, ej. nadie configuro Calendario::WaitlistConfirmationSetting
-  # todavia) es un problema de mensajeria, no de la lista de espera en si.
+  # Nunca debe impedir que la entrada se cree -- un fallo de envio (o que
+  # nadie haya configurado todavia un disparador "Al ingresar a lista de
+  # espera" en Ajustes -> Mensajeria -> Notificaciones) es un problema de
+  # mensajeria, no de la lista de espera en si. Varios disparadores de este
+  # kind pueden aplicar a la vez (ej. uno general + uno especifico de un
+  # servicio) -- cada uno corre independiente, uno fallando no afecta a los
+  # demas.
   def send_confirmation_message
-    Calendario::WaitlistConfirmationSender.new(waitlist_entry: self).perform
+    triggers = account.calendario_appointment_event_triggers.active.for_kind('on_waitlist_entry_create')
+                      .select { |trigger| trigger.applies_to_waitlist_entry?(self) }
+    triggers.each { |trigger| run_confirmation_trigger(trigger) }
+  end
+
+  def run_confirmation_trigger(trigger)
+    Calendario::WaitlistEntryTriggerRunner.new(trigger: trigger, waitlist_entry: self).perform
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: account).capture_exception
   end

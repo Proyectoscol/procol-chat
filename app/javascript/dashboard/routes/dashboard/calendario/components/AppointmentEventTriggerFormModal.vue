@@ -19,13 +19,23 @@ const emit = defineEmits(['close']);
 // Campos "contact.X"/"appointment.X" resueltos via Liquid al momento de
 // disparar (ver Calendario::AppointmentTriggerRunner#render_liquid_expression)
 // -- mismos drops que ya usa el preview de test_mode
-// (Calendario::AppointmentLiquidTemplateProcessorService).
-const LIQUID_VARIABLE_FIELDS = [
+// (Calendario::AppointmentLiquidTemplateProcessorService). "Al ingresar a
+// lista de espera" no corre contra una cita (no existe todavia) -- corre
+// contra Calendario::WaitlistEntry (ver WaitlistEntryTriggerRunner), por
+// eso expone "waitlist_entry.X" en vez de "appointment.X".
+const APPOINTMENT_LIQUID_VARIABLE_FIELDS = [
   'contact.name',
   'appointment.date',
   'appointment.time',
   'appointment.service_name',
   'appointment.professional_name',
+];
+const WAITLIST_ENTRY_LIQUID_VARIABLE_FIELDS = [
+  'contact.name',
+  'waitlist_entry.service_name',
+  'waitlist_entry.professional_name',
+  'waitlist_entry.specialty_name',
+  'waitlist_entry.professional_or_specialty_name',
 ];
 
 const { t } = useI18n();
@@ -207,6 +217,10 @@ const kindOptions = computed(() => [
     value: 'on_reschedule',
     label: t('CALENDARIO.TRIGGERS.FORM.KIND_OPTIONS.ON_RESCHEDULE'),
   },
+  {
+    value: 'on_waitlist_entry_create',
+    label: t('CALENDARIO.TRIGGERS.FORM.KIND_OPTIONS.ON_WAITLIST_ENTRY_CREATE'),
+  },
 ]);
 
 const targetStatusOptions = computed(() => [
@@ -221,6 +235,19 @@ const targetStatusOptions = computed(() => [
 ]);
 
 const payerKindOptions = computed(() => buildPayerKindOptions(t));
+
+const liquidVariableFields = computed(() =>
+  triggerKind.value === 'on_waitlist_entry_create'
+    ? WAITLIST_ENTRY_LIQUID_VARIABLE_FIELDS
+    : APPOINTMENT_LIQUID_VARIABLE_FIELDS
+);
+
+// "Al ingresar a lista de espera" no amarra ninguna cita a una sesion de
+// bot (no existe antes/despues de agendar, es la lista de espera misma) --
+// ni antes_de_la_cita, ni botones interactivos con respuesta.
+const isWaitlistEntryKind = computed(
+  () => triggerKind.value === 'on_waitlist_entry_create'
+);
 
 const toggleInArray = (arrayRef, value) => {
   const index = arrayRef.value.indexOf(value);
@@ -628,7 +655,7 @@ const submit = async () => {
                     'CALENDARIO.TRIGGERS.FORM.TWILIO_VARIABLE_PLACEHOLDER'
                   ),
                 },
-                ...LIQUID_VARIABLE_FIELDS.map(field => ({
+                ...liquidVariableFields.map(field => ({
                   value: field,
                   label: field,
                 })),
@@ -642,7 +669,10 @@ const submit = async () => {
       botones interactivos amarrados a una cita). Marcar un flujo aqui hace
       que, al enviarse, se arranque una sesion de bot en ese flujo con la
       cita de este mensaje precargada -- ver Calendario::AppointmentReminderBotSession. -->
-      <div v-if="selectedTwilioTemplate" class="flex flex-col gap-1">
+      <div
+        v-if="selectedTwilioTemplate && !isWaitlistEntryKind"
+        class="flex flex-col gap-1"
+      >
         <label class="text-sm font-medium text-n-slate-12">
           {{ t('CALENDARIO.TRIGGERS.FORM.BOT_FLOW_LABEL') }}
         </label>
