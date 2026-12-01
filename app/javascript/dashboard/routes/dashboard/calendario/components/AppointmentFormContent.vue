@@ -49,6 +49,13 @@ const startsAt = ref(props.presetStartsAt || null);
 const durationMinutes = ref(5);
 const notes = ref('');
 const amountToCollect = ref('');
+// En blanco = usa la afiliacion del contacto (comportamiento de siempre,
+// ver Calendario::Appointment#effective_payer) -- solo se manda payer_id
+// cuando la asistente elige explicitamente una modalidad DISTINTA para
+// ESTA cita puntual (ej. paciente afiliado a EPS que esta vez paga
+// particular). No reemplaza la EPS de afiliacion del contacto, que sigue
+// viviendo ahi y editandose en su propio formulario.
+const payerId = ref('');
 const isSaving = ref(false);
 const appointmentWarnings = ref([]);
 let searchTimeout = null;
@@ -122,12 +129,43 @@ onMounted(async () => {
   }
 });
 
-// La EPS/entidad es un dato del CONTACTO, no de la cita -- se ve/edita aqui
-// junto al resto de sus datos, nunca como campo de Calendario::Appointment
-// (ver migracion MoveCalendarioPayerFromAppointmentsToContacts).
+// La EPS de AFILIACION sigue siendo un dato del CONTACTO -- se ve/edita aqui
+// junto al resto de sus datos (ver migracion
+// MoveCalendarioPayerFromAppointmentsToContacts). payerId (mas abajo) es
+// distinto: la MODALIDAD de esta cita puntual, que puede diferir de esa
+// afiliacion general (ver Calendario::Appointment#effective_payer).
 const selectedContact = computed(() =>
   selectedContactId.value ? getContactById.value(selectedContactId.value) : null
 );
+
+// Modalidad que de verdad va a aplicar (elegida a mano para esta cita, o si
+// no, la afiliacion del contacto) -- mismo fallback que
+// Calendario::Appointment#effective_payer, usado para la duracion que se ve
+// EN VIVO antes de guardar (el precio final siempre lo calcula el backend).
+const effectivePayerKind = computed(() => {
+  if (payerId.value) {
+    return payers.value.find(payer => payer.id === payerId.value)?.kind;
+  }
+  return selectedContact.value?.payer_kind;
+});
+
+// Un contacto nuevo invalida cualquier override de modalidad que haya
+// quedado de la seleccion anterior -- aplicaba a OTRA persona.
+watch(selectedContactId, () => {
+  payerId.value = '';
+});
+
+const payerOptions = computed(() => [
+  {
+    value: '',
+    label: selectedContact.value?.payer_name
+      ? t('CALENDARIO.APPOINTMENTS.FORM.PAYER_DEFAULT_OPTION', {
+          payer: selectedContact.value.payer_name,
+        })
+      : t('CALENDARIO.APPOINTMENTS.FORM.PAYER_DEFAULT_OPTION_NONE'),
+  },
+  ...payers.value.map(payer => ({ value: payer.id, label: payer.name })),
+]);
 
 const documentTypeLabel = documentType =>
   documentTypeOptions.find(option => option.value === documentType)?.label;
@@ -184,16 +222,13 @@ const selectedService = computed(() =>
 // helpers/appointmentDuration.js) -- se recalcula cada vez que cambia
 // cualquiera de esos tres, y el usuario puede seguir ajustandola a mano
 // con el stepper despues.
-watch(
-  [serviceId, professionalId, () => selectedContact.value?.payer_kind],
-  () => {
-    durationMinutes.value = defaultDurationMinutes(
-      selectedService.value,
-      professionalId.value,
-      selectedContact.value?.payer_kind
-    );
-  }
-);
+watch([serviceId, professionalId, effectivePayerKind], () => {
+  durationMinutes.value = defaultDurationMinutes(
+    selectedService.value,
+    professionalId.value,
+    effectivePayerKind.value
+  );
+});
 
 const serviceOptions = computed(() => [
   { value: '', label: t('CALENDARIO.APPOINTMENTS.FORM.SERVICE_PLACEHOLDER') },
@@ -358,6 +393,7 @@ const submit = async () => {
     ).toISOString(),
     notes: notes.value,
     amount_to_collect: amountToCollect.value || null,
+    payer_id: payerId.value || null,
     conversation_id: props.presetConversationId,
     // Si ya se mostraron las advertencias para este mismo horario, este
     // intento es la confirmacion del usuario -- crear igual.
@@ -577,6 +613,16 @@ const submit = async () => {
       />
       <p v-if="professionalId" class="text-xs text-n-slate-10">
         {{ t('CALENDARIO.APPOINTMENTS.FORM.OPEN_DAY_HINT') }}
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium text-n-slate-12">
+        {{ t('CALENDARIO.APPOINTMENTS.FORM.PAYER_LABEL') }}
+      </label>
+      <Select v-model="payerId" :options="payerOptions" />
+      <p class="text-xs text-n-slate-10">
+        {{ t('CALENDARIO.APPOINTMENTS.FORM.PAYER_HINT') }}
       </p>
     </div>
 

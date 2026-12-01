@@ -1,6 +1,7 @@
 class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts::BaseController
   wrap_parameters :appointment,
-                  include: %i[professional_id service_id contact_id conversation_id starts_at ends_at status notes force amount_to_collect]
+                  include: %i[professional_id service_id contact_id conversation_id starts_at ends_at status notes
+                              force amount_to_collect payer_id]
 
   before_action :check_authorization
   before_action :fetch_appointment, only: [:show, :update]
@@ -22,7 +23,7 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
     # opcional reusa este mismo endpoint para la navegacion dia-a-dia del
     # frontend (ver CalendarioAgendaPage.vue#goToPreviousDay/goToNextDay).
     appointments = Current.account.calendario_appointments
-                          .includes({ contact: :payer }, :professional, :service)
+                          .includes({ contact: :payer }, :payer, :professional, :service)
                           .where(starts_at: agenda_date.all_day)
                           .order(:starts_at)
     render json: appointments.map { |appointment| serialize(appointment) }
@@ -80,7 +81,7 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
   end
 
   def filtered_appointments
-    appointments = Current.account.calendario_appointments.includes({ contact: :payer }, :professional, :service)
+    appointments = Current.account.calendario_appointments.includes({ contact: :payer }, :payer, :professional, :service)
     appointments = filter_by_starts_at(appointments)
     appointments = filter_by_created_at(appointments)
     appointments = appointments.where(contact_id: params[:contact_id]) if params[:contact_id].present?
@@ -135,11 +136,11 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
 
   def appointment_params
     params.require(:appointment).permit(:professional_id, :service_id, :contact_id, :conversation_id,
-                                        :starts_at, :ends_at, :notes, :amount_to_collect)
+                                        :starts_at, :ends_at, :notes, :amount_to_collect, :payer_id)
   end
 
   def appointment_update_params
-    params.require(:appointment).permit(:starts_at, :ends_at, :status, :notes, :cancellation_type, :amount_to_collect)
+    params.require(:appointment).permit(:starts_at, :ends_at, :status, :notes, :cancellation_type, :amount_to_collect, :payer_id)
   end
 
   # "temporal": el paciente podria necesitar la cita despues (ej. esta
@@ -156,8 +157,7 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
   def serialize(appointment)
     {
       id: appointment.id, starts_at: appointment.starts_at, ends_at: appointment.ends_at,
-      created_at: appointment.created_at,
-      status: appointment.status, notes: appointment.notes,
+      created_at: appointment.created_at, status: appointment.status, notes: appointment.notes,
       professional_id: appointment.professional_id, professional_name: appointment.professional.name,
       service_id: appointment.service_id, service_name: appointment.service.name,
       contact_id: appointment.contact_id, contact_name: appointment.contact.name,
@@ -168,7 +168,12 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
       conversation_id: appointment.conversation_id,
       reschedules_count: appointment.reschedules_count,
       created_by_name: appointment.created_by&.name,
-      payer_id: appointment.contact.payer_id, payer_name: appointment.contact.payer&.name, price: appointment.price,
+      # payer_id/payer_name: modalidad EFECTIVA (override propio o la
+      # afiliacion del contacto, ver Appointment#effective_payer). appointment_payer_id
+      # es el override explicito (nil = usa el del contacto), lo necesita el
+      # formulario de edicion.
+      payer_id: appointment.effective_payer&.id, payer_name: appointment.effective_payer&.name,
+      appointment_payer_id: appointment.payer_id, price: appointment.price,
       amount_to_collect: appointment.amount_to_collect
     }
   end

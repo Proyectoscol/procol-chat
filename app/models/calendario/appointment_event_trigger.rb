@@ -97,7 +97,7 @@ class Calendario::AppointmentEventTrigger < ApplicationRecord
   # pagador de la cuenta -- mismo convenio que el service_id nulo anterior.
   def applies_to?(appointment)
     (service_ids.blank? || service_ids.include?(appointment.service_id)) &&
-      (payer_kinds.blank? || payer_kinds.include?(appointment.contact&.payer&.kind))
+      (payer_kinds.blank? || payer_kinds.include?(appointment.effective_payer&.kind))
   end
 
   def services

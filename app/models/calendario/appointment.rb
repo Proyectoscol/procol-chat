@@ -15,6 +15,7 @@
 #  contact_id        :bigint           not null
 #  conversation_id   :bigint
 #  created_by_id     :bigint
+#  payer_id          :bigint
 #  professional_id   :bigint           not null
 #  service_id        :bigint           not null
 #
@@ -25,6 +26,7 @@
 #  index_calendario_appointments_on_contact_id                (contact_id)
 #  index_calendario_appointments_on_conversation_id           (conversation_id)
 #  index_calendario_appointments_on_created_by_id             (created_by_id)
+#  index_calendario_appointments_on_payer_id                  (payer_id)
 #  index_calendario_appointments_on_professional_id           (professional_id)
 #  index_calendario_appointments_on_service_id                (service_id)
 #
@@ -34,6 +36,7 @@
 #  fk_rails_...  (contact_id => contacts.id) ON DELETE => cascade
 #  fk_rails_...  (conversation_id => conversations.id) ON DELETE => nullify
 #  fk_rails_...  (created_by_id => users.id) ON DELETE => nullify
+#  fk_rails_...  (payer_id => calendario_payers.id)
 #  fk_rails_...  (professional_id => calendario_professionals.id) ON DELETE => cascade
 #  fk_rails_...  (service_id => calendario_services.id) ON DELETE => cascade
 #
@@ -50,6 +53,14 @@ class Calendario::Appointment < ApplicationRecord
   belongs_to :contact
   belongs_to :conversation, optional: true
   belongs_to :created_by, class_name: 'User', optional: true
+  # Modalidad de ESTA cita (particular/EPS/plan complementario/prepagada/
+  # poliza) -- antes se leia siempre contact.payer (la afiliacion general
+  # del paciente), lo cual mezclaba "a que EPS esta afiliado" con "como se
+  # paga ESTA cita puntual". Un mismo paciente puede tener una cita EPS y
+  # otra particular en fechas distintas. Opcional: en blanco, #effective_payer
+  # sigue cayendo al payer del contacto (retrocompatible, no rompe citas
+  # viejas ni el flujo que no elige modalidad explicita).
+  belongs_to :payer, class_name: 'Calendario::Payer', optional: true
   has_many :audit_logs, -> { order(created_at: :desc) }, class_name: 'Calendario::AppointmentAuditLog', dependent: :destroy
 
   # Para cargar agendas historicas reales (ej. un Excel de años anteriores
@@ -83,6 +94,7 @@ class Calendario::Appointment < ApplicationRecord
   validate :professional_offers_service
   validate :professional_belongs_to_account
   validate :contact_belongs_to_account
+  validate :payer_belongs_to_account
   validate :control_requires_prior_history, if: -> { service.present? && service.control? }
 
   scope :for_day, ->(date) { where(starts_at: date.all_day) }
@@ -120,10 +132,16 @@ class Calendario::Appointment < ApplicationRecord
   after_update :dispatch_status_changed_event, if: :saved_change_to_status?
   after_update :log_cancellation_to_chat, if: -> { saved_change_to_status? && cancelled? }
 
-  # La EPS/asegurador es un dato del contacto, no de la cita -- la tarifa se
-  # calcula contra el pagador actual del paciente.
+  # Modalidad de ESTA cita si se definio explicitamente (payer_id propio),
+  # si no, la afiliacion general del contacto -- mismo fallback en todos los
+  # lugares que antes leian contact.payer directo (precio, duracion,
+  # seleccion de plantilla de disparador).
+  def effective_payer
+    payer || contact&.payer
+  end
+
   def price
-    service&.price_for(contact&.payer)
+    service&.price_for(effective_payer)
   end
 
   def confirm!
@@ -223,7 +241,7 @@ class Calendario::Appointment < ApplicationRecord
   # botones normales (ver ContactInfo.vue), pero esto es la red de
   # seguridad para cualquier otro camino de creacion (ej. Agendas).
   def warn_if_payer_missing
-    return if contact.payer.present? || conversation.blank?
+    return if effective_payer.present? || conversation.blank?
 
     conversation.messages.create!(
       account: account, inbox: conversation.inbox, private: true, message_type: :outgoing,
@@ -291,7 +309,7 @@ class Calendario::Appointment < ApplicationRecord
   def set_ends_at_from_service
     return if starts_at.blank? || service.blank? || ends_at.present?
 
-    self.ends_at = starts_at + service.duration_minutes_for(professional, contact&.payer).minutes
+    self.ends_at = starts_at + service.duration_minutes_for(professional, effective_payer).minutes
   end
 
   def ends_at_after_starts_at
@@ -326,6 +344,13 @@ class Calendario::Appointment < ApplicationRecord
     return if contact.account_id == account_id
 
     errors.add(:contact, :invalid)
+  end
+
+  def payer_belongs_to_account
+    return if payer.blank?
+    return if payer.account_id == account_id
+
+    errors.add(:payer, :invalid)
   end
 
   # Un control (seguimiento) no existe "de entrada" -- solo tiene sentido si

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_30_234000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_01_120000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -507,11 +507,13 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_30_234000) do
     t.datetime "updated_at", null: false
     t.integer "reschedules_count", default: 0, null: false
     t.integer "amount_to_collect"
+    t.bigint "payer_id"
     t.index ["account_id", "starts_at"], name: "index_calendario_appointments_on_account_id_and_starts_at"
     t.index ["account_id"], name: "index_calendario_appointments_on_account_id"
     t.index ["contact_id"], name: "index_calendario_appointments_on_contact_id"
     t.index ["conversation_id"], name: "index_calendario_appointments_on_conversation_id"
     t.index ["created_by_id"], name: "index_calendario_appointments_on_created_by_id"
+    t.index ["payer_id"], name: "index_calendario_appointments_on_payer_id"
     t.index ["professional_id"], name: "index_calendario_appointments_on_professional_id"
     t.index ["service_id"], name: "index_calendario_appointments_on_service_id"
   end
@@ -2420,6 +2422,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_30_234000) do
   add_foreign_key "calendario_appointment_trigger_firings", "calendario_appointment_event_triggers", column: "trigger_id", on_delete: :cascade
   add_foreign_key "calendario_appointment_trigger_firings", "calendario_appointments", column: "appointment_id", on_delete: :cascade
   add_foreign_key "calendario_appointments", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "calendario_payers", column: "payer_id"
   add_foreign_key "calendario_appointments", "calendario_professionals", column: "professional_id", on_delete: :cascade
   add_foreign_key "calendario_appointments", "calendario_services", column: "service_id", on_delete: :cascade
   add_foreign_key "calendario_appointments", "contacts", on_delete: :cascade
