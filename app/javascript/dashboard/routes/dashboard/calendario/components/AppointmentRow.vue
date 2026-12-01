@@ -149,6 +149,11 @@ const commitAmountToCollect = event => {
     </span>
 
     <span class="flex items-center h-full px-1 border-r border-n-slate-5">
+      <!-- Un <input type="number"> sin resetear conserva el cromo nativo
+      del SO (fondo gris, borde, radio, flechas de incremento) -- visible
+      como una pastilla gris flotando en vez de ocupar la celda completa
+      (bug real reportado por el usuario). appearance-none + quitar las
+      spin buttons de Webkit/Firefox + border-0/rounded-none explicitos. -->
       <input
         v-model="amountToCollectInput"
         type="number"
@@ -156,7 +161,7 @@ const commitAmountToCollect = event => {
         step="1000"
         :disabled="updating"
         placeholder="—"
-        class="w-full h-full bg-transparent text-right tabular-nums outline-none disabled:cursor-default placeholder:text-n-slate-8"
+        class="w-full h-full m-0 border-0 rounded-none bg-transparent p-0 text-right tabular-nums outline-none appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield] disabled:cursor-default placeholder:text-n-slate-8"
         @click.stop
         @change="commitAmountToCollect"
       />
