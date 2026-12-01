@@ -75,6 +75,7 @@ class Account < ApplicationRecord
   has_many :calendario_services, dependent: :destroy_async, class_name: 'Calendario::Service'
   has_many :calendario_specialties, dependent: :destroy_async, class_name: 'Calendario::Specialty'
   has_many :calendario_waitlist_entries, dependent: :destroy_async, class_name: 'Calendario::WaitlistEntry'
+  has_many :calendario_waitlist_notes, dependent: :destroy_async, class_name: 'Calendario::WaitlistNote'
   has_many :calendario_welcome_bot_flows, dependent: :destroy_async, class_name: 'Calendario::WelcomeBotFlow'
   has_many :calendario_message_templates, dependent: :destroy_async, class_name: 'Calendario::MessageTemplate'
   has_many :calendario_account_data_exports, dependent: :destroy_async, class_name: 'Calendario::AccountDataExport'

@@ -41,7 +41,10 @@ const rawEntries = useMapGetter('calendarioWaitlistEntries/getWaitlistEntries');
 const uiFlags = useMapGetter('calendarioWaitlistEntries/getUIFlags');
 const professionals = useMapGetter('calendarioProfessionals/getProfessionals');
 const services = useMapGetter('calendarioServices/getServices');
+const specialties = useMapGetter('calendarioSpecialties/getSpecialties');
 const contactResults = useMapGetter('contacts/getContacts');
+const waitlistNotes = useMapGetter('calendarioWaitlistNotes/getWaitlistNotes');
+const notesUiFlags = useMapGetter('calendarioWaitlistNotes/getUIFlags');
 
 const showDeletePopup = ref(false);
 const removingEntry = ref(null);
@@ -86,6 +89,27 @@ const sortOptions = computed(() => [
   { value: 'service', label: t('CALENDARIO.WAITLIST.FILTERS.SORT_SERVICE') },
 ]);
 
+// Mismo mecanismo que el selector de Estado en AppointmentRow.vue: un
+// <select> nativo comprimido a 24px renderiza su texto borroso (bug real de
+// Chromium a esta altura) -- se muestra el valor como texto plano (siempre
+// nitido) + chevron, con el <select> real invisible encima para seguir
+// abriendo las opciones nativas al hacer clic. Regla general para TODOS los
+// selectores tipo Excel de esta pagina (pedido explicito del usuario).
+const originFilterLabel = computed(
+  () =>
+    originFilterOptions.value.find(opt => opt.value === filterOrigin.value)
+      ?.label || ''
+);
+const serviceFilterLabel = computed(
+  () =>
+    serviceFilterOptions.value.find(
+      opt => opt.value === effectiveServiceId.value
+    )?.label || ''
+);
+const sortOptionLabel = computed(
+  () => sortOptions.value.find(opt => opt.value === sortBy.value)?.label || ''
+);
+
 const daysWaiting = entry =>
   Math.max(
     0,
@@ -99,10 +123,26 @@ const daysWaitingLabel = entry => {
     : t('CALENDARIO.WAITLIST.DAYS_WAITING_OTHER', { count });
 };
 
+// El profesional de la pestana activa tiene su propia especialidad (si
+// tiene una asignada) -- una entrada de lista de espera por especialidad
+// debe verse en TODOS los profesionales de esa especialidad, no solo en
+// quien la creo (pedido explicito del usuario).
+const activeProfessionalSpecialtyId = computed(
+  () =>
+    professionals.value.find(
+      professional => professional.id === props.professionalId
+    )?.specialty_id
+);
+
 const entries = computed(() => {
   let list = [...rawEntries.value];
   if (props.professionalId) {
-    list = list.filter(entry => entry.professional_id === props.professionalId);
+    list = list.filter(
+      entry =>
+        entry.professional_id === props.professionalId ||
+        (activeProfessionalSpecialtyId.value &&
+          entry.specialty_id === activeProfessionalSpecialtyId.value)
+    );
   }
   if (filterOrigin.value) {
     list = list.filter(entry => entry.origin === filterOrigin.value);
@@ -121,18 +161,52 @@ const entries = computed(() => {
 
 const fetchEntries = () => store.dispatch('calendarioWaitlistEntries/get');
 
+// Notas generales de la lista de espera -- globales a la cuenta (no por
+// profesional/especialidad), pedido explicito del usuario, ej. "No debemos
+// agendar nueva EPS porque esta suspendida". Se muestran igual en el panel
+// drawer y en el inline porque es el mismo componente.
+const fetchNotes = () => store.dispatch('calendarioWaitlistNotes/get');
+const newNoteBody = ref('');
+const addNote = async () => {
+  const body = newNoteBody.value.trim();
+  if (!body) return;
+  try {
+    await store.dispatch('calendarioWaitlistNotes/create', { body });
+    newNoteBody.value = '';
+  } catch (error) {
+    useAlert(t('CALENDARIO.WAITLIST.NOTES.ADD_ERROR'));
+  }
+};
+const removeNote = async noteId => {
+  try {
+    await store.dispatch('calendarioWaitlistNotes/delete', noteId);
+  } catch (error) {
+    useAlert(t('CALENDARIO.WAITLIST.NOTES.DELETE_ERROR'));
+  }
+};
+
 // Se recarga cada vez que el panel se abre -- una cita creada desde otra
 // pestana pudo haber cumplido (fulfilled) una entrada mientras el panel
 // estaba cerrado.
 watch(
   () => props.show,
   show => {
-    if (show) fetchEntries();
+    if (show) {
+      fetchEntries();
+      fetchNotes();
+    }
   }
 );
 
 onMounted(() => {
-  if (props.show) fetchEntries();
+  // El toggle profesional/especialidad necesita la lista de especialidades
+  // -- paginas como ContactInfo que usan este panel en modo drawer no la
+  // cargan por su cuenta, asi que el panel se asegura de tenerla el mismo.
+  store.dispatch('calendarioSpecialties/get');
+  if (props.show) {
+    fetchEntries();
+    fetchNotes();
+  }
 });
 
 const book = entry => emit('book', entry);
@@ -170,6 +244,11 @@ const selectedContactId = ref('');
 const selectedContactName = ref('');
 const newEntryServiceId = ref('');
 const newEntryProfessionalId = ref('');
+// Alterna entre elegir un profesional puntual o una especialidad entera --
+// pedido explicito del usuario: pacientes de primera vez que no les importa
+// con cual doctor de la especialidad los atiendan. Nunca ambos a la vez.
+const assigneeMode = ref('professional');
+const newEntrySpecialtyId = ref('');
 const newEntryNotes = ref('');
 const isCreatingEntry = ref(false);
 const isDuplicate = ref(false);
@@ -228,6 +307,16 @@ const professionalOptions = computed(() => [
       label: professional.name,
     })),
 ]);
+const specialtyOptions = computed(() => [
+  {
+    value: '',
+    label: t('CALENDARIO.WAITLIST.ADD_FORM.SPECIALTY_PLACEHOLDER'),
+  },
+  ...specialties.value.map(specialty => ({
+    value: specialty.id,
+    label: specialty.name,
+  })),
+]);
 
 const resetAddForm = () => {
   editingEntryId.value = null;
@@ -236,6 +325,8 @@ const resetAddForm = () => {
   selectedContactName.value = props.presetContact?.name || '';
   newEntryServiceId.value = '';
   newEntryProfessionalId.value = '';
+  assigneeMode.value = 'professional';
+  newEntrySpecialtyId.value = '';
   newEntryNotes.value = '';
   isDuplicate.value = false;
   showCreateContactForm.value = false;
@@ -277,7 +368,9 @@ const openEditForm = entry => {
   selectedContactName.value = entry.contact_name;
   contactQuery.value = entry.contact_name;
   newEntryServiceId.value = entry.service_id;
-  newEntryProfessionalId.value = entry.professional_id;
+  assigneeMode.value = entry.professional_id ? 'professional' : 'specialty';
+  newEntryProfessionalId.value = entry.professional_id || '';
+  newEntrySpecialtyId.value = entry.specialty_id || '';
   newEntryNotes.value = entry.notes || '';
   showAddForm.value = true;
 };
@@ -316,12 +409,12 @@ const createContactInline = async () => {
   }
 };
 
-const isAddFormInvalid = computed(
-  () =>
-    !selectedContactId.value ||
-    !newEntryServiceId.value ||
-    !newEntryProfessionalId.value
-);
+const isAddFormInvalid = computed(() => {
+  if (!selectedContactId.value || !newEntryServiceId.value) return true;
+  return assigneeMode.value === 'professional'
+    ? !newEntryProfessionalId.value
+    : !newEntrySpecialtyId.value;
+});
 
 // Alerta de duplicado -- pedido explicito: "si una persona estaba en lista
 // de espera, y la segunda vez que me lo indique, como una etiqueta".
@@ -329,10 +422,13 @@ const isAddFormInvalid = computed(
 // con el usuario), contando CUALQUIER estado historico (no solo pending --
 // ver Api::V1::Accounts::Calendario::WaitlistEntriesController#check_duplicate).
 // No aplica mientras se esta EDITANDO una entrada existente: esa entrada
-// misma siempre "matchearia" contra si misma, lo cual no es util.
+// misma siempre "matchearia" contra si misma, lo cual no es util. Tampoco
+// aplica en modo especialidad -- el backend solo chequea duplicados por
+// profesional puntual.
 const checkForDuplicate = async () => {
   if (
     editingEntryId.value ||
+    assigneeMode.value !== 'professional' ||
     !selectedContactId.value ||
     !newEntryServiceId.value ||
     !newEntryProfessionalId.value
@@ -352,28 +448,34 @@ const checkForDuplicate = async () => {
   }
 };
 watch(
-  [selectedContactId, newEntryServiceId, newEntryProfessionalId],
+  [selectedContactId, newEntryServiceId, newEntryProfessionalId, assigneeMode],
   checkForDuplicate
 );
 
 const submitAddEntry = async () => {
   if (isCreatingEntry.value) return;
   isCreatingEntry.value = true;
+  // Mutuamente excluyentes -- cambiar de modo debe limpiar el otro campo
+  // para no mandar ambos ids al backend (validacion XOR en el modelo).
+  const assigneePayload =
+    assigneeMode.value === 'professional'
+      ? { professional_id: newEntryProfessionalId.value, specialty_id: null }
+      : { specialty_id: newEntrySpecialtyId.value, professional_id: null };
   try {
     if (editingEntryId.value) {
       await store.dispatch('calendarioWaitlistEntries/update', {
         id: editingEntryId.value,
         service_id: newEntryServiceId.value,
-        professional_id: newEntryProfessionalId.value,
         notes: newEntryNotes.value,
+        ...assigneePayload,
       });
       useAlert(t('CALENDARIO.WAITLIST.ADD_FORM.EDIT_SUCCESS'));
     } else {
       await store.dispatch('calendarioWaitlistEntries/create', {
         contact_id: selectedContactId.value,
         service_id: newEntryServiceId.value,
-        professional_id: newEntryProfessionalId.value,
         notes: newEntryNotes.value,
+        ...assigneePayload,
       });
       useAlert(t('CALENDARIO.WAITLIST.ADD_FORM.SUCCESS'));
     }
@@ -456,58 +558,133 @@ defineExpose({ fetchEntries });
 
       <div
         :class="[GRID_FONT_CLASS]"
-        class="flex flex-wrap items-end gap-2 p-2 border-b border-n-slate-5"
+        class="flex items-end gap-2 p-2 border-b border-n-slate-5"
       >
-        <div class="flex flex-col gap-0.5">
+        <div class="flex flex-col gap-0.5 min-w-0 flex-1">
           <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.ORIGIN_LABEL')
           }}</label>
-          <select
-            v-model="filterOrigin"
-            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          <div
+            class="relative flex items-center h-6 border border-n-slate-5 bg-n-solid-1 px-1 overflow-hidden"
           >
-            <option
-              v-for="option in originFilterOptions"
-              :key="option.value"
-              :value="option.value"
+            <span class="flex-1 truncate pointer-events-none">{{
+              originFilterLabel
+            }}</span>
+            <span
+              class="i-lucide-chevron-down size-3 text-n-slate-10 shrink-0 pointer-events-none"
+            />
+            <select
+              v-model="filterOrigin"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
-              {{ option.label }}
-            </option>
-          </select>
+              <option
+                v-for="option in originFilterOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </div>
         </div>
-        <div class="flex flex-col gap-0.5">
+        <div class="flex flex-col gap-0.5 min-w-0 flex-1">
           <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.SERVICE_LABEL')
           }}</label>
-          <select
-            v-model="effectiveServiceId"
-            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          <div
+            class="relative flex items-center h-6 border border-n-slate-5 bg-n-solid-1 px-1 overflow-hidden"
           >
-            <option
-              v-for="option in serviceFilterOptions"
-              :key="option.value"
-              :value="option.value"
+            <span class="flex-1 truncate pointer-events-none">{{
+              serviceFilterLabel
+            }}</span>
+            <span
+              class="i-lucide-chevron-down size-3 text-n-slate-10 shrink-0 pointer-events-none"
+            />
+            <select
+              v-model="effectiveServiceId"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
-              {{ option.label }}
-            </option>
-          </select>
+              <option
+                v-for="option in serviceFilterOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </div>
         </div>
-        <div class="flex flex-col gap-0.5">
+        <div class="flex flex-col gap-0.5 min-w-0 flex-1">
           <label class="text-[11px] text-n-slate-11">{{
             t('CALENDARIO.WAITLIST.FILTERS.SORT_LABEL')
           }}</label>
-          <select
-            v-model="sortBy"
-            class="h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1 text-[11px] leading-none text-n-slate-12"
+          <div
+            class="relative flex items-center h-6 border border-n-slate-5 bg-n-solid-1 px-1 overflow-hidden"
           >
-            <option
-              v-for="option in sortOptions"
-              :key="option.value"
-              :value="option.value"
+            <span class="flex-1 truncate pointer-events-none">{{
+              sortOptionLabel
+            }}</span>
+            <span
+              class="i-lucide-chevron-down size-3 text-n-slate-10 shrink-0 pointer-events-none"
+            />
+            <select
+              v-model="sortBy"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
-              {{ option.label }}
-            </option>
-          </select>
+              <option
+                v-for="option in sortOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notas generales -- pedido explicito: "donde va a ordenar por
+      ahora, ponemos notas", en el espacio que dejo libre mover Ordenar por
+      a la fila de arriba. Globales a la cuenta, lista corta con
+      agregar/eliminar (sin edicion in-place). -->
+      <div
+        :class="[GRID_FONT_CLASS]"
+        class="flex flex-col gap-1 p-2 border-b border-n-slate-5"
+      >
+        <label class="text-[11px] text-n-slate-11">{{
+          t('CALENDARIO.WAITLIST.NOTES.LABEL')
+        }}</label>
+        <div v-if="waitlistNotes.length" class="flex flex-wrap gap-1">
+          <span
+            v-for="note in waitlistNotes"
+            :key="note.id"
+            class="flex items-center gap-1 rounded-none border border-n-amber-6 bg-n-amber-3 text-n-amber-11 px-1.5 py-0.5"
+          >
+            <span class="truncate max-w-[220px]" :title="note.body">{{
+              note.body
+            }}</span>
+            <button
+              type="button"
+              class="i-lucide-x size-3 shrink-0 hover:text-n-ruby-9"
+              @click="removeNote(note.id)"
+            />
+          </span>
+        </div>
+        <div class="flex items-center gap-1">
+          <input
+            v-model="newNoteBody"
+            :placeholder="t('CALENDARIO.WAITLIST.NOTES.PLACEHOLDER')"
+            class="flex-1 min-w-0 h-6 rounded-none border border-n-slate-5 bg-n-solid-1 px-1.5 text-xs"
+            @keyup.enter="addNote"
+          />
+          <button
+            type="button"
+            class="rounded-none h-6 px-2 border border-n-slate-5 bg-n-brand text-white font-medium hover:brightness-110 shrink-0 disabled:opacity-60"
+            :disabled="!newNoteBody.trim() || notesUiFlags.isCreating"
+            @click="addNote"
+          >
+            {{ t('CALENDARIO.WAITLIST.NOTES.ADD_BUTTON') }}
+          </button>
         </div>
       </div>
 
@@ -579,7 +756,14 @@ defineExpose({ fetchEntries });
               <span class="shrink-0">·</span>
               <span class="truncate">{{ entry.service_name }}</span>
               <span class="shrink-0">·</span>
-              <span class="truncate">{{ entry.professional_name }}</span>
+              <span v-if="entry.professional_name" class="truncate">{{
+                entry.professional_name
+              }}</span>
+              <span v-else class="truncate text-n-blue-text">{{
+                t('CALENDARIO.WAITLIST.SPECIALTY_ANY', {
+                  name: entry.specialty_name,
+                })
+              }}</span>
             </div>
 
             <!-- Linea 3 (si hay notas): notas + boton de agendar -->
@@ -712,12 +896,44 @@ defineExpose({ fetchEntries });
         }}</label>
         <Select v-model="newEntryServiceId" :options="serviceOptions" />
 
-        <label class="text-xs text-n-slate-11">{{
-          t('CALENDARIO.WAITLIST.ADD_FORM.PROFESSIONAL_LABEL')
-        }}</label>
+        <!-- Alterna profesional/especialidad -- pedido explicito: pacientes
+        de primera vez que no les importa con cual doctor de la especialidad
+        los atiendan. Nunca ambos a la vez. -->
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            class="flex-1 h-7 rounded-lg text-xs font-medium border"
+            :class="
+              assigneeMode === 'professional'
+                ? 'bg-n-brand text-white border-n-brand'
+                : 'bg-transparent text-n-slate-11 border-n-weak'
+            "
+            @click="assigneeMode = 'professional'"
+          >
+            {{ t('CALENDARIO.WAITLIST.ADD_FORM.PROFESSIONAL_LABEL') }}
+          </button>
+          <button
+            type="button"
+            class="flex-1 h-7 rounded-lg text-xs font-medium border"
+            :class="
+              assigneeMode === 'specialty'
+                ? 'bg-n-brand text-white border-n-brand'
+                : 'bg-transparent text-n-slate-11 border-n-weak'
+            "
+            @click="assigneeMode = 'specialty'"
+          >
+            {{ t('CALENDARIO.WAITLIST.ADD_FORM.SPECIALTY_LABEL') }}
+          </button>
+        </div>
         <Select
+          v-if="assigneeMode === 'professional'"
           v-model="newEntryProfessionalId"
           :options="professionalOptions"
+        />
+        <Select
+          v-else
+          v-model="newEntrySpecialtyId"
+          :options="specialtyOptions"
         />
 
         <!-- Alerta de duplicado -- pedido explicito del usuario. -->

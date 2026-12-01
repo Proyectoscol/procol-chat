@@ -15,8 +15,9 @@
 #  account_id                  :bigint           not null
 #  contact_id                  :bigint           not null
 #  fulfilled_by_appointment_id :bigint
-#  professional_id             :bigint           not null
+#  professional_id             :bigint
 #  service_id                  :bigint           not null
+#  specialty_id                :bigint
 #
 # Indexes
 #
@@ -26,6 +27,8 @@
 #  index_calendario_waitlist_entries_on_professional_id      (professional_id)
 #  index_calendario_waitlist_entries_on_professional_status  (professional_id,status)
 #  index_calendario_waitlist_entries_on_service_id           (service_id)
+#  index_calendario_waitlist_entries_on_specialty_id         (specialty_id)
+#  index_calendario_waitlist_entries_on_specialty_status     (specialty_id,status)
 #
 # Foreign Keys
 #
@@ -34,6 +37,7 @@
 #  fk_rails_...  (fulfilled_by_appointment_id => calendario_appointments.id) ON DELETE => nullify
 #  fk_rails_...  (professional_id => calendario_professionals.id) ON DELETE => cascade
 #  fk_rails_...  (service_id => calendario_services.id) ON DELETE => cascade
+#  fk_rails_...  (specialty_id => calendario_specialties.id) ON DELETE => cascade
 #
 class Calendario::WaitlistEntry < ApplicationRecord
   self.table_name = 'calendario_waitlist_entries'
@@ -43,14 +47,25 @@ class Calendario::WaitlistEntry < ApplicationRecord
 
   belongs_to :account
   belongs_to :contact
-  belongs_to :professional, class_name: 'Calendario::Professional'
+  # Pedido explicito del usuario (2026-11-30): una entrada puede esperar por
+  # UN profesional puntual (como antes) O por CUALQUIERA de una especialidad
+  # (ej. paciente de primera vez a quien no le importa el doctor) -- nunca
+  # ambos a la vez (ver #exactly_one_of_professional_or_specialty). Al
+  # agendar, la cita real siempre termina atada a UN profesional concreto;
+  # la especialidad solo decide en que listas de espera aparece mientras
+  # sigue pendiente.
+  belongs_to :professional, class_name: 'Calendario::Professional', optional: true
+  belongs_to :specialty, class_name: 'Calendario::Specialty', optional: true
   belongs_to :service, class_name: 'Calendario::Service'
   belongs_to :fulfilled_by_appointment, class_name: 'Calendario::Appointment', optional: true
 
   validate :professional_belongs_to_account
+  validate :specialty_belongs_to_account
   validate :contact_belongs_to_account
+  validate :exactly_one_of_professional_or_specialty
 
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
+  scope :for_specialty, ->(specialty_id) { where(specialty_id: specialty_id) }
 
   private
 
@@ -59,6 +74,19 @@ class Calendario::WaitlistEntry < ApplicationRecord
     return if professional.account_id == account_id
 
     errors.add(:professional, :invalid)
+  end
+
+  def specialty_belongs_to_account
+    return if specialty.blank?
+    return if specialty.account_id == account_id
+
+    errors.add(:specialty, :invalid)
+  end
+
+  def exactly_one_of_professional_or_specialty
+    return if professional_id.present? ^ specialty_id.present?
+
+    errors.add(:base, 'Debe elegir un profesional o una especialidad, no ambos ni ninguno')
   end
 
   def contact_belongs_to_account

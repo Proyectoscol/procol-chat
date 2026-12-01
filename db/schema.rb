@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_27_070000) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_30_233600) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -671,7 +671,7 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_070000) do
   create_table "calendario_waitlist_entries", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "contact_id", null: false
-    t.bigint "professional_id", null: false
+    t.bigint "professional_id"
     t.bigint "service_id", null: false
     t.bigint "fulfilled_by_appointment_id"
     t.integer "status", default: 0, null: false
@@ -679,12 +679,23 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_070000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "origin", default: 0, null: false
+    t.bigint "specialty_id"
     t.index ["account_id"], name: "index_calendario_waitlist_entries_on_account_id"
     t.index ["contact_id"], name: "index_calendario_waitlist_entries_on_contact_id"
     t.index ["fulfilled_by_appointment_id"], name: "idx_on_fulfilled_by_appointment_id_b9a15a3357"
     t.index ["professional_id", "status"], name: "index_calendario_waitlist_entries_on_professional_status"
     t.index ["professional_id"], name: "index_calendario_waitlist_entries_on_professional_id"
     t.index ["service_id"], name: "index_calendario_waitlist_entries_on_service_id"
+    t.index ["specialty_id", "status"], name: "index_calendario_waitlist_entries_on_specialty_status"
+    t.index ["specialty_id"], name: "index_calendario_waitlist_entries_on_specialty_id"
+  end
+
+  create_table "calendario_waitlist_notes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_waitlist_notes_on_account_id"
   end
 
   create_table "calendario_welcome_bot_flows", force: :cascade do |t|
@@ -2436,7 +2447,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_27_070000) do
   add_foreign_key "calendario_waitlist_entries", "calendario_appointments", column: "fulfilled_by_appointment_id", on_delete: :nullify
   add_foreign_key "calendario_waitlist_entries", "calendario_professionals", column: "professional_id", on_delete: :cascade
   add_foreign_key "calendario_waitlist_entries", "calendario_services", column: "service_id", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "calendario_specialties", column: "specialty_id", on_delete: :cascade
   add_foreign_key "calendario_waitlist_entries", "contacts", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_notes", "accounts", on_delete: :cascade
   add_foreign_key "calendario_welcome_bot_flows", "accounts", on_delete: :cascade
   add_foreign_key "calendario_welcome_bot_flows", "inboxes", on_delete: :cascade
   add_foreign_key "calendario_working_day_overrides", "accounts"

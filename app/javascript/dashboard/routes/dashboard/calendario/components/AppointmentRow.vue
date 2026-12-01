@@ -60,6 +60,14 @@ const phoneTooltip = computed(() => {
 // usuario, aplica a ambas tablas (Agenda de hoy y Agendas) porque comparten
 // este mismo componente de fila.
 const canReschedule = computed(() => props.appointment.status !== 'attended');
+
+// Pedido explicito del usuario: la columna de hora debe mostrar el rango
+// completo de la cita ("09:00-09:15"), no solo la hora de inicio -- antes
+// no se veia cuando terminaba una cita sin abrir el detalle.
+const timeRangeLabel = computed(
+  () =>
+    `${formatInstantTimeEs(props.appointment.starts_at)}-${formatInstantTimeEs(props.appointment.ends_at)}`
+);
 </script>
 
 <template>
@@ -73,9 +81,10 @@ const canReschedule = computed(() => props.appointment.status !== 'attended');
     @click="emit('open-detail', appointment)"
   >
     <span
+      :title="timeRangeLabel"
       class="flex items-center h-full px-1.5 border-r border-n-slate-5 tabular-nums truncate"
     >
-      {{ formatInstantTimeEs(appointment.starts_at) }}
+      {{ timeRangeLabel }}
     </span>
 
     <router-link

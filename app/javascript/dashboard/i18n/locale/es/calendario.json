@@ -343,6 +343,14 @@
         "SORT_NEWEST": "Más recientes primero",
         "SORT_SERVICE": "Servicio (A-Z)"
       },
+      "SPECIALTY_ANY": "Cualquiera en {name}",
+      "NOTES": {
+        "LABEL": "Notas generales",
+        "PLACEHOLDER": "Agregar una nota (ej. no agendar nueva EPS X)",
+        "ADD_BUTTON": "Agregar",
+        "ADD_ERROR": "No se pudo agregar la nota",
+        "DELETE_ERROR": "No se pudo quitar la nota"
+      },
       "DELETE_ERROR": "No se pudo quitar de la lista de espera",
       "DELETE_SUCCESS": "Quitado de la lista de espera",
       "DELETE_CONFIRM": {
@@ -360,6 +368,8 @@
         "SERVICE_PLACEHOLDER": "Selecciona un servicio",
         "PROFESSIONAL_LABEL": "Profesional",
         "PROFESSIONAL_PLACEHOLDER": "Selecciona un profesional",
+        "SPECIALTY_LABEL": "Especialidad",
+        "SPECIALTY_PLACEHOLDER": "Selecciona una especialidad",
         "NOTES_LABEL": "Notas",
         "DUPLICATE_WARNING": "Este contacto ya estuvo en lista de espera para este profesional y servicio.",
         "SUBMIT": "Agregar a la lista",

@@ -140,6 +140,7 @@ Rails.application.routes.draw do
             resources :waitlist_entries, only: [:index, :create, :update, :destroy] do
               get :check_duplicate, on: :collection
             end
+            resources :waitlist_notes, only: [:index, :create, :destroy]
             resources :appointments, only: [:index, :show, :create, :update, :destroy] do
               collection do
                 get :agenda

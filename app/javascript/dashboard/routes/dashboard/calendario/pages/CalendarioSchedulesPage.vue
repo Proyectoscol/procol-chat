@@ -381,6 +381,11 @@ const loadMore = async () => {
   });
 };
 
+// Pedido explicito del usuario: la fila de fecha de HOY debe resaltarse en
+// rojo para distinguirla de un vistazo entre todos los dias listados.
+const isToday = dateKey =>
+  dateKey === dateKeyInColombia(new Date().toISOString());
+
 const formatOpenDayDate = dateString =>
   formatDateOnlyEs(dateString, {
     weekday: 'long',
@@ -923,76 +928,103 @@ onMounted(async () => {
                   />
                 </div>
 
-                <div
-                  v-for="group in visibleDateGroups"
+                <template
+                  v-for="(group, groupIndex) in visibleDateGroups"
                   :key="group.date"
-                  class="border-b border-n-slate-5"
                 >
+                  <!-- Fila en blanco entre dias -- pedido explicito del
+                  usuario: antes la ultima cita de un dia quedaba pegada al
+                  encabezado del dia siguiente sin ninguna separacion
+                  visual. No se pone antes del primer grupo. -->
+                  <!-- shrink-0: sin esto, este div vacio (min-content de 0)
+                  es el que absorbe TODO el encogimiento del flex-col
+                  contenedor (overflow-y-auto) en vez de respetar los 24px
+                  pedidos -- colapsaba a 0px en la practica. -->
                   <div
-                    :class="[GRID_FONT_CLASS]"
-                    class="flex items-baseline gap-2 flex-wrap bg-n-slate-4 border-b border-n-slate-5 px-1.5 py-1"
-                  >
-                    <span
-                      class="text-xs font-bold text-n-slate-12 capitalize"
-                      >{{ formatOpenDayDate(group.date) }}</span
-                    >
-                    <span
-                      v-if="group.dateNotes"
-                      class="text-xs text-n-slate-11"
-                    >
-                      {{ group.dateNotes }}
-                    </span>
-                  </div>
+                    v-if="groupIndex > 0"
+                    class="h-6 shrink-0 bg-n-background"
+                  />
 
-                  <div
-                    v-for="(openDay, index) in group.openDaysForDate"
-                    :key="openDay.id"
-                    :class="index > 0 ? 'border-t border-n-slate-5' : ''"
-                  >
+                  <div class="border-b border-n-slate-5">
                     <div
-                      :class="[GRID_FONT_CLASS]"
-                      class="flex items-center justify-between flex-wrap gap-2 px-1.5 py-0.5"
+                      :class="[
+                        GRID_FONT_CLASS,
+                        isToday(group.date) ? 'bg-n-ruby-9' : 'bg-n-slate-4',
+                      ]"
+                      class="flex items-baseline gap-2 flex-wrap border-b border-n-slate-5 px-1.5 py-1"
                     >
                       <span
-                        class="text-[11px] font-semibold text-n-slate-11 uppercase tracking-wide"
+                        class="text-xs font-bold capitalize"
+                        :class="
+                          isToday(group.date) ? 'text-white' : 'text-n-slate-12'
+                        "
+                        >{{ formatOpenDayDate(group.date) }}</span
                       >
-                        {{ windowLabel(openDay.time_window) }}
+                      <span
+                        v-if="group.dateNotes"
+                        class="text-xs"
+                        :class="
+                          isToday(group.date) ? 'text-white' : 'text-n-slate-11'
+                        "
+                      >
+                        {{ group.dateNotes }}
                       </span>
-                      <div class="flex items-center gap-2">
-                        <button
-                          v-if="armedEntry"
-                          type="button"
-                          class="rounded-none h-6 px-2 border border-n-blue-8 bg-n-brand text-white text-xs font-medium hover:brightness-110"
-                          @click="openQuickBookWindow = openDay.id"
-                        >
-                          {{
-                            t('CALENDARIO.SCHEDULES.BOOK_HERE_BUTTON', {
-                              name: armedEntry.contact_name,
-                            })
-                          }}
-                        </button>
-                        <button
-                          type="button"
-                          class="rounded-none flex items-center gap-1 h-6 px-2 border border-n-slate-5 bg-n-slate-1 text-n-slate-12 text-xs font-medium hover:bg-n-slate-3"
-                          @click="openCreateForOpenDay(openDay)"
-                        >
-                          <span class="i-lucide-plus size-3" />
-                          {{ t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON') }}
-                        </button>
-                      </div>
                     </div>
 
-                    <WaitlistQuickBookPopover
-                      v-if="armedEntry && openQuickBookWindow === openDay.id"
-                      :armed-entry="armedEntry"
-                      :date="openDay.date"
-                      :default-time="defaultTimeForWindow(openDay.time_window)"
-                      @cancel="openQuickBookWindow = null"
-                      @booked="onQuickBooked"
-                    />
+                    <div
+                      v-for="(openDay, index) in group.openDaysForDate"
+                      :key="openDay.id"
+                      :class="index > 0 ? 'border-t border-n-slate-5' : ''"
+                    >
+                      <div
+                        :class="[GRID_FONT_CLASS]"
+                        class="flex items-center justify-between flex-wrap gap-2 px-1.5 py-0.5"
+                      >
+                        <span
+                          class="text-[11px] font-semibold text-n-slate-11 uppercase tracking-wide"
+                        >
+                          {{ windowLabel(openDay.time_window) }}
+                        </span>
+                        <div class="flex items-center gap-2">
+                          <button
+                            v-if="armedEntry"
+                            type="button"
+                            class="rounded-none h-6 px-2 border border-n-blue-8 bg-n-brand text-white text-xs font-medium hover:brightness-110"
+                            @click="openQuickBookWindow = openDay.id"
+                          >
+                            {{
+                              t('CALENDARIO.SCHEDULES.BOOK_HERE_BUTTON', {
+                                name: armedEntry.contact_name,
+                              })
+                            }}
+                          </button>
+                          <button
+                            type="button"
+                            class="rounded-none flex items-center gap-1 h-6 px-2 border border-n-slate-5 bg-n-slate-1 text-n-slate-12 text-xs font-medium hover:bg-n-slate-3"
+                            @click="openCreateForOpenDay(openDay)"
+                          >
+                            <span class="i-lucide-plus size-3" />
+                            {{
+                              t('CALENDARIO.SCHEDULES.ADD_APPOINTMENT_BUTTON')
+                            }}
+                          </button>
+                        </div>
+                      </div>
 
-                    <div v-if="appointmentsForOpenDay(openDay).length">
-                      <!-- La sub-etiqueta Mañana/Tarde por franja solo tiene
+                      <WaitlistQuickBookPopover
+                        v-if="armedEntry && openQuickBookWindow === openDay.id"
+                        :armed-entry="armedEntry"
+                        :target-professional-id="openDay.professional_id"
+                        :date="openDay.date"
+                        :default-time="
+                          defaultTimeForWindow(openDay.time_window)
+                        "
+                        @cancel="openQuickBookWindow = null"
+                        @booked="onQuickBooked"
+                      />
+
+                      <div v-if="appointmentsForOpenDay(openDay).length">
+                        <!-- La sub-etiqueta Mañana/Tarde por franja solo tiene
                       sentido cuando el profesional abrio UN SOLO OpenDay
                       "todo el dia" y adentro hay que distinguir cuales citas
                       son de manana y cuales de tarde -- si el OpenDay YA es
@@ -1000,48 +1032,51 @@ onMounted(async () => {
                       arriba), repetir la misma etiqueta aqui abajo era un
                       bug reportado por el usuario ("Mañana" aparecia dos
                       veces seguidas). -->
-                      <template
-                        v-for="period in ['morning', 'afternoon']"
-                        :key="period"
+                        <template
+                          v-for="period in ['morning', 'afternoon']"
+                          :key="period"
+                        >
+                          <div v-if="splitByTimeOfDay(openDay)[period].length">
+                            <span
+                              v-if="openDay.time_window === 'full_day'"
+                              :class="[GRID_FONT_CLASS]"
+                              class="block text-[11px] font-medium text-n-slate-10 uppercase tracking-wide px-1.5 bg-n-slate-1 border-b border-n-slate-5"
+                            >
+                              {{ windowLabel(period) }}
+                            </span>
+                            <AppointmentRow
+                              v-for="appointment in splitByTimeOfDay(openDay)[
+                                period
+                              ]"
+                              :key="appointment.id"
+                              :appointment="appointment"
+                              :account-id="accountId"
+                              :updating="
+                                updatingAppointmentId === appointment.id
+                              "
+                              @open-detail="openDetailModal"
+                              @open-conversation="openConversation"
+                              @set-status="setStatus"
+                              @reschedule="openRescheduleModal"
+                              @quick-book-after="openQuickBookAfter"
+                              @delete="openDeleteModal"
+                            />
+                          </div>
+                        </template>
+                      </div>
+                      <p
+                        v-else
+                        class="text-xs text-n-slate-10 italic px-1.5 py-1"
                       >
-                        <div v-if="splitByTimeOfDay(openDay)[period].length">
-                          <span
-                            v-if="openDay.time_window === 'full_day'"
-                            :class="[GRID_FONT_CLASS]"
-                            class="block text-[11px] font-medium text-n-slate-10 uppercase tracking-wide px-1.5 bg-n-slate-1 border-b border-n-slate-5"
-                          >
-                            {{ windowLabel(period) }}
-                          </span>
-                          <AppointmentRow
-                            v-for="appointment in splitByTimeOfDay(openDay)[
-                              period
-                            ]"
-                            :key="appointment.id"
-                            :appointment="appointment"
-                            :account-id="accountId"
-                            :updating="updatingAppointmentId === appointment.id"
-                            @open-detail="openDetailModal"
-                            @open-conversation="openConversation"
-                            @set-status="setStatus"
-                            @reschedule="openRescheduleModal"
-                            @quick-book-after="openQuickBookAfter"
-                            @delete="openDeleteModal"
-                          />
-                        </div>
-                      </template>
+                        {{
+                          isHiddenByFilters(openDay)
+                            ? t('CALENDARIO.SCHEDULES.HIDDEN_BY_FILTERS')
+                            : t('CALENDARIO.SCHEDULES.EMPTY_OPEN_DAY')
+                        }}
+                      </p>
                     </div>
-                    <p
-                      v-else
-                      class="text-xs text-n-slate-10 italic px-1.5 py-1"
-                    >
-                      {{
-                        isHiddenByFilters(openDay)
-                          ? t('CALENDARIO.SCHEDULES.HIDDEN_BY_FILTERS')
-                          : t('CALENDARIO.SCHEDULES.EMPTY_OPEN_DAY')
-                      }}
-                    </p>
                   </div>
-                </div>
+                </template>
               </template>
 
               <!-- Ancla invisible solo para el auto-scroll al fondo (ver

@@ -343,6 +343,14 @@
         "SORT_NEWEST": "Newest first",
         "SORT_SERVICE": "Service (A-Z)"
       },
+      "SPECIALTY_ANY": "Anyone in {name}",
+      "NOTES": {
+        "LABEL": "General notes",
+        "PLACEHOLDER": "Add a note (e.g. do not book new insurer X)",
+        "ADD_BUTTON": "Add",
+        "ADD_ERROR": "Could not add the note",
+        "DELETE_ERROR": "Could not remove the note"
+      },
       "DELETE_ERROR": "Could not remove from the waitlist",
       "DELETE_SUCCESS": "Removed from the waitlist",
       "DELETE_CONFIRM": {
@@ -360,6 +368,8 @@
         "SERVICE_PLACEHOLDER": "Select a service",
         "PROFESSIONAL_LABEL": "Professional",
         "PROFESSIONAL_PLACEHOLDER": "Select a professional",
+        "SPECIALTY_LABEL": "Specialty",
+        "SPECIALTY_PLACEHOLDER": "Select a specialty",
         "NOTES_LABEL": "Notes",
         "DUPLICATE_WARNING": "This contact has already been on the waitlist for this professional and service before.",
         "SUBMIT": "Add to the waitlist",

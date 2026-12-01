@@ -9,8 +9,16 @@ import { appointmentWarningMessage } from '../helpers/appointmentWarningMessage'
 import { defaultDurationMinutes } from '../helpers/appointmentDuration';
 
 const props = defineProps({
-  // { contact_id, contact_name, service_id, professional_id }
+  // { contact_id, contact_name, service_id, professional_id, specialty_id }
   armedEntry: { type: Object, required: true },
+  // El profesional dueno de la ventana de dia abierto donde se solto la
+  // entrada -- SIEMPRE se usa este para crear la cita, nunca
+  // armedEntry.professional_id directo: una entrada por especialidad no
+  // tiene profesional propio (professional_id es null), y aun una entrada
+  // CON profesional especifico se esta agendando en el calendario de la
+  // ventana sobre la que se soltó (que siempre coincide, pero el origen de
+  // verdad para la cita nueva es la ventana, no la entrada).
+  targetProfessionalId: { type: [Number, String], required: true },
   // 'YYYY-MM-DD'
   date: { type: String, required: true },
   // 'HH:MM', precargada segun la ventana del dia (manana/tarde)
@@ -34,7 +42,7 @@ const warnings = ref([]);
 const durationMinutes = ref(
   defaultDurationMinutes(
     services.value.find(service => service.id === props.armedEntry.service_id),
-    props.armedEntry.professional_id,
+    props.targetProfessionalId,
     getContactById.value(props.armedEntry.contact_id)?.payer_kind
   )
 );
@@ -51,7 +59,7 @@ const confirm = async () => {
   const payload = {
     contact_id: props.armedEntry.contact_id,
     service_id: props.armedEntry.service_id,
-    professional_id: props.armedEntry.professional_id,
+    professional_id: props.targetProfessionalId,
     starts_at: startsAt().toISOString(),
     ends_at: new Date(
       startsAt().getTime() + durationMinutes.value * 60000

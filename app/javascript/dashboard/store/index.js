@@ -20,6 +20,7 @@ import calendarioProfessionals from './modules/calendarioProfessionals';
 import calendarioServices from './modules/calendarioServices';
 import calendarioSpecialties from './modules/calendarioSpecialties';
 import calendarioWaitlistEntries from './modules/calendarioWaitlistEntries';
+import calendarioWaitlistNotes from './modules/calendarioWaitlistNotes';
 import calendarioWelcomeBotFlows from './modules/calendarioWelcomeBotFlows';
 import calendarioMessageTemplates from './modules/calendarioMessageTemplates';
 import campaigns from './modules/campaigns';
@@ -98,6 +99,7 @@ export default createStore({
     calendarioServices,
     calendarioSpecialties,
     calendarioWaitlistEntries,
+    calendarioWaitlistNotes,
     calendarioWelcomeBotFlows,
     calendarioMessageTemplates,
     campaigns,
