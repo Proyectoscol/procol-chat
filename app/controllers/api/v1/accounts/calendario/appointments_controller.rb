@@ -33,7 +33,7 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
     appointment = Calendario::AppointmentBookingService.new(
       account: Current.account, params: appointment_params.merge(created_by_id: Current.user.id), force: force_param
     ).perform
-    render json: serialize(appointment)
+    render json: serialize(appointment).merge(waitlist_entry_fulfilled: waitlist_entry_fulfilled?(appointment))
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record.errors.full_messages.join(', ') }, status: :unprocessable_entity
   end
@@ -78,6 +78,15 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
 
   def fetch_appointment
     @appointment = Current.account.calendario_appointments.find(params[:id])
+  end
+
+  # Calendario::WaitlistFulfillmentService ya retira al contacto de la lista
+  # de espera sin importar por donde se haya creado la cita (directo desde
+  # "Agregar cita" o desde el boton de agendar de la lista de espera misma) --
+  # esto solo le avisa a quien agendo que eso paso, para que no se sorprenda
+  # despues de no encontrar a ese paciente en la lista de espera.
+  def waitlist_entry_fulfilled?(appointment)
+    Calendario::WaitlistEntry.exists?(fulfilled_by_appointment_id: appointment.id)
   end
 
   def filtered_appointments

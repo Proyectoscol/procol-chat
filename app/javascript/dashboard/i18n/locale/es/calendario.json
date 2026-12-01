@@ -285,6 +285,7 @@
         "OPEN_DAY_HINT": "Los días marcados ya tienen agenda abierta para esta profesional.",
         "SEND_TO_WAITLIST_BUTTON": "Agregar a lista de espera en su lugar",
         "CREATE_SUCCESS": "Cita creada",
+        "CREATE_SUCCESS_WAITLIST_FULFILLED": "Cita creada. Este paciente estaba en lista de espera para este servicio con esta profesional — se retiró automáticamente de la lista.",
         "ERROR": "No se pudo crear la cita"
       }
     },

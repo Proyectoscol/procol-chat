@@ -278,6 +278,7 @@
         "OPEN_DAY_HINT": "Marked days already have an open schedule for this professional.",
         "SEND_TO_WAITLIST_BUTTON": "Add to waitlist instead",
         "CREATE_SUCCESS": "Appointment created",
+        "CREATE_SUCCESS_WAITLIST_FULFILLED": "Appointment created. This patient was on the waitlist for this service and professional — they were removed from it automatically.",
         "ERROR": "Could not create the appointment"
       }
     },

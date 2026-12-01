@@ -404,7 +404,11 @@ const submit = async () => {
       'calendarioAppointments/create',
       payload
     );
-    useAlert(t('CALENDARIO.APPOINTMENTS.FORM.CREATE_SUCCESS'));
+    useAlert(
+      appointment.waitlist_entry_fulfilled
+        ? t('CALENDARIO.APPOINTMENTS.FORM.CREATE_SUCCESS_WAITLIST_FULFILLED')
+        : t('CALENDARIO.APPOINTMENTS.FORM.CREATE_SUCCESS')
+    );
     emit('created', appointment);
     onClose();
   } catch (error) {
