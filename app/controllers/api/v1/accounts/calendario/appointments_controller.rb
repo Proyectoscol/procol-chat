@@ -102,19 +102,32 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
   end
 
   def check_reschedule_warnings
-    new_ends_at = appointment_update_params[:ends_at].presence || (
-      appointment_update_params[:starts_at].to_datetime + (@appointment.ends_at - @appointment.starts_at)
-    )
-    warnings = Calendario::AppointmentWarningsFinder.new(
-      account: Current.account, contact_id: @appointment.contact_id, professional_id: @appointment.professional_id,
-      starts_at: appointment_update_params[:starts_at], ends_at: new_ends_at, exclude_id: @appointment.id
-    ).find
+    warnings = reschedule_warnings_finder.find
     raise Calendario::AppointmentWarningsError, warnings if warnings.any? && !force_param
     return unless force_param && warnings.any? { |warning| warning[:type] == 'open_day_missing' }
 
+    ensure_open_day_for_reschedule!
+  end
+
+  def new_reschedule_ends_at
+    appointment_update_params[:ends_at].presence || (
+      appointment_update_params[:starts_at].to_datetime + (@appointment.ends_at - @appointment.starts_at)
+    )
+  end
+
+  def reschedule_warnings_finder
+    Calendario::AppointmentWarningsFinder.new(
+      account: Current.account, contact_id: @appointment.contact_id, professional_id: @appointment.professional_id,
+      starts_at: appointment_update_params[:starts_at], ends_at: new_reschedule_ends_at, exclude_id: @appointment.id,
+      service_id: @appointment.service_id, payer_kind: @appointment.effective_payer&.kind
+    )
+  end
+
+  def ensure_open_day_for_reschedule!
     Calendario::OpenDayCoverage.new(
       account: Current.account, professional_id: @appointment.professional_id,
-      starts_at: appointment_update_params[:starts_at]
+      starts_at: appointment_update_params[:starts_at],
+      service_id: @appointment.service_id, payer_kind: @appointment.effective_payer&.kind
     ).ensure!
   end
 
@@ -228,6 +241,10 @@ class Api::V1::Accounts::Calendario::AppointmentsController < Api::V1::Accounts:
         date: warning[:date],
         time_window: warning[:time_window]
       }
+    when 'open_day_service_not_allowed'
+      { type: 'open_day_service_not_allowed', service_name: warning[:service_name] }
+    when 'open_day_payer_not_allowed'
+      { type: 'open_day_payer_not_allowed', payer_kind: warning[:payer_kind] }
     end
   end
 

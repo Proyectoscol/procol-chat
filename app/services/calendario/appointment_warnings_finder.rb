@@ -11,13 +11,23 @@
 #   - open_day_missing: todavia no se ha abierto agenda para este profesional
 #     en esa fecha/franja (ver Calendario::OpenDayCoverage) -- al confirmar
 #     con force, el booking service/controller abren la agenda de una vez.
+#   - open_day_service_not_allowed / open_day_payer_not_allowed: SI hay
+#     agenda abierta para esa fecha/franja, pero fue habilitada solo para
+#     otro(s) servicio(s)/modalidad(es) de pago -- pedido explicito del
+#     usuario ("permisivo con avisos, no restrictivo, en toda la
+#     plataforma"). Solo aplica cuando service_id/payer_kind llegan
+#     informados (antes de elegir servicio/payer no hay nada que comparar).
 # Ninguna de estas bloquea por si sola -- todas se devuelven juntas para que
 # el personal confirme una sola vez y la cita se cree/actualice con force.
 class Calendario::AppointmentWarningsFinder
-  pattr_initialize [:account!, :contact_id!, :professional_id!, :starts_at!, :ends_at!, :exclude_id]
+  pattr_initialize [:account!, :contact_id!, :professional_id!, :starts_at!, :ends_at!, :exclude_id,
+                    { service_id: nil }, { payer_kind: nil }]
 
   def find
-    [contact_conflict_warning, professional_conflict_warning, availability_warning, open_day_warning].compact
+    [
+      contact_conflict_warning, professional_conflict_warning, availability_warning,
+      open_day_warning, open_day_service_warning, open_day_payer_warning
+    ].compact
   end
 
   private
@@ -45,10 +55,33 @@ class Calendario::AppointmentWarningsFinder
     { type: 'outside_availability' }
   end
 
-  def open_day_warning
-    coverage = Calendario::OpenDayCoverage.new(account: account, professional_id: professional_id, starts_at: starts_at)
-    return nil if coverage.covered?
+  def open_day_coverage
+    @open_day_coverage ||= Calendario::OpenDayCoverage.new(
+      account: account, professional_id: professional_id, starts_at: starts_at,
+      service_id: service_id, payer_kind: payer_kind
+    )
+  end
 
-    { type: 'open_day_missing', date: coverage.date, time_window: coverage.window }
+  def open_day_warning
+    return nil if open_day_coverage.covered?
+
+    { type: 'open_day_missing', date: open_day_coverage.date, time_window: open_day_coverage.window }
+  end
+
+  # Si falta la apertura por completo, ya se advirtio arriba (open_day_missing)
+  # -- no tiene sentido advertir TAMBIEN "el servicio no esta habilitado" de
+  # una apertura que ni siquiera existe todavia.
+  def open_day_service_warning
+    return nil unless open_day_coverage.covered?
+    return nil if open_day_coverage.service_allowed?
+
+    { type: 'open_day_service_not_allowed', service_name: Calendario::Service.find_by(id: service_id)&.name }
+  end
+
+  def open_day_payer_warning
+    return nil unless open_day_coverage.covered?
+    return nil if open_day_coverage.payer_allowed?
+
+    { type: 'open_day_payer_not_allowed', payer_kind: payer_kind }
   end
 end

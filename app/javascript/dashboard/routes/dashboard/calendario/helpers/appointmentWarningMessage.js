@@ -23,6 +23,28 @@ export const appointmentWarningMessage = (t, warning) => {
       ),
     });
   }
+  // Permisivo, no restrictivo (pedido explicito del usuario para toda la
+  // plataforma): la agenda ya esta abierta para esta fecha/franja, pero
+  // quedo habilitada solo para otro servicio/otra modalidad -- se avisa,
+  // nunca bloquea.
+  if (warning.type === 'open_day_service_not_allowed') {
+    return t(
+      'CALENDARIO.APPOINTMENTS.FORM.OPEN_DAY_SERVICE_NOT_ALLOWED_WARNING',
+      {
+        service: warning.service_name,
+      }
+    );
+  }
+  if (warning.type === 'open_day_payer_not_allowed') {
+    return t(
+      'CALENDARIO.APPOINTMENTS.FORM.OPEN_DAY_PAYER_NOT_ALLOWED_WARNING',
+      {
+        payer: t(
+          `CALENDARIO.PAYERS.KIND_VALUES.${warning.payer_kind.toUpperCase()}`
+        ),
+      }
+    );
+  }
   const i18nKey =
     warning.type === 'contact_conflict'
       ? 'CALENDARIO.APPOINTMENTS.FORM.CONTACT_CONFLICT_WARNING'

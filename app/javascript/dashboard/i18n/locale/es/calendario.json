@@ -280,6 +280,8 @@
         "CONTACT_CONFLICT_WARNING": "{contact} ya tiene una cita a las {when}.",
         "OUTSIDE_AVAILABILITY_WARNING": "Este horario está fuera de la disponibilidad configurada de la profesional.",
         "OPEN_DAY_MISSING_WARNING": "Todavía no hay agenda abierta el {date} en la {window} para esta profesional. Si continúas, se abrirá automáticamente.",
+        "OPEN_DAY_SERVICE_NOT_ALLOWED_WARNING": "La agenda abierta para este horario no incluye el servicio «{service}». ¿Deseas agendarlo de todas formas?",
+        "OPEN_DAY_PAYER_NOT_ALLOWED_WARNING": "La agenda abierta para este horario no incluye la modalidad «{payer}». ¿Deseas agendarlo de todas formas?",
         "OPEN_DAY_HINT": "Los días marcados ya tienen agenda abierta para esta profesional.",
         "SEND_TO_WAITLIST_BUTTON": "Agregar a lista de espera en su lugar",
         "CREATE_SUCCESS": "Cita creada",
