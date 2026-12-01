@@ -9,18 +9,31 @@ class Calendario::SendPersonalInfoFlowService
 
   pattr_initialize [:conversation!]
 
+  # Bug real reportado por el usuario: un contacto que escribe por WhatsApp
+  # con un identificador "lid" (Meta oculta el numero real -- tipico de
+  # "click to WhatsApp"/privacidad de numero activada, ver
+  # additional_attributes['social_whatsapp_user_name']) chatea sin
+  # problema, pero Contact#phone_number queda vacio porque nunca llego un
+  # numero E.164 real. El envio de verdad usa contact_inbox.source_id
+  # (mismo patron que Calendario::AppointmentTriggerRunner), que SIEMPRE
+  # existe para una conversacion real de WhatsApp -- ese es el campo que
+  # de verdad hace falta, no contact.phone_number.
   def perform
-    return { success: false, error: 'El contacto no tiene teléfono' } if conversation.contact.phone_number.blank?
+    return { success: false, error: 'No se pudo determinar el destino de WhatsApp de esta conversación' } if destination.blank?
 
     message = build_message
     result = Twilio::SendOnTwilioService.new(message: message).send_csat_template_message(
-      phone_number: conversation.contact_inbox.source_id, content_sid: CONTENT_SID
+      phone_number: destination, content_sid: CONTENT_SID
     )
     apply_send_result(message, result)
     result
   end
 
   private
+
+  def destination
+    conversation.contact_inbox&.source_id
+  end
 
   def build_message
     conversation.messages.build(
