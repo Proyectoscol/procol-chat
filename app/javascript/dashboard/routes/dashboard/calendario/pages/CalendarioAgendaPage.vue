@@ -263,7 +263,7 @@ const printAgenda = () => {
                 .map(
                   appointment => `
                     <tr>
-                      <td>${formatInstantTimeEs(appointment.starts_at)}</td>
+                      <td>${formatInstantTimeEs(appointment.starts_at)} - ${formatInstantTimeEs(appointment.ends_at)}</td>
                       <td>${escapeHtml(appointment.contact_name)}</td>
                       <td>${escapeHtml(appointment.contact_identifier)}</td>
                       <td>${escapeHtml(appointment.contact_phone_number)}</td>
@@ -293,6 +293,10 @@ const printAgenda = () => {
           table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px; }
           th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: left; }
           th { background: #f0f0f0; }
+          /* Hora (primera columna) es "09:00 - 09:15" -- sin esto el
+          espacio alrededor del guion deja partirlo en dos lineas, pedido
+          explicito del usuario: "no queda bien en la impresion". */
+          th:first-child, td:first-child { white-space: nowrap; }
           @media print {
             h2 { page-break-after: avoid; }
             tr { page-break-inside: avoid; }
