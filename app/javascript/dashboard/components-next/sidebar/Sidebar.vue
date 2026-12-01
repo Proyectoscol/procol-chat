@@ -1008,6 +1008,7 @@ onMounted(() => {
         <ComposeConversation align="start">
           <template #trigger="{ isOpen }">
             <Button
+              v-tooltip.bottom="$t('NEW_CONVERSATION.TITLE')"
               icon="i-lucide-pen-line"
               color="slate"
               size="sm"
