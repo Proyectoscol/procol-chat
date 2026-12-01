@@ -9,6 +9,9 @@
 #  id              :bigint           not null, primary key
 #  date            :date             not null
 #  notes           :text
+#  payer_kinds     :string           default([]), not null, is an Array
+#  service_ids     :bigint           default([]), not null, is an Array
+#  start_time      :time
 #  time_window     :integer          default("morning"), not null
 #  created_at      :datetime         not null
 #  updated_at      :datetime         not null
@@ -22,6 +25,7 @@
 #  index_calendario_open_days_on_opened_by_id              (opened_by_id)
 #  index_calendario_open_days_on_professional_date_window  (professional_id,date,time_window)
 #  index_calendario_open_days_on_professional_id           (professional_id)
+#  index_calendario_open_days_on_service_ids               (service_ids) USING gin
 #
 # Foreign Keys
 #
@@ -40,8 +44,16 @@ class Calendario::OpenDay < ApplicationRecord
 
   validates :date, presence: true
   validate :professional_belongs_to_account
+  validate :services_belong_to_account
+  validate :payer_kinds_are_valid
 
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
+
+  # service_ids/payer_kinds vacios = acepta todos los servicios/tipos de
+  # pagador -- mismo convenio que Calendario::AppointmentEventTrigger#applies_to?.
+  def services
+    Calendario::Service.where(id: service_ids)
+  end
 
   # Advertencia, no bloqueo -- mismo criterio que AppointmentWarningsFinder: el
   # peor caso es una fila sobrante facil de borrar, no corrupcion de datos. Un
@@ -62,5 +74,21 @@ class Calendario::OpenDay < ApplicationRecord
     return if professional.account_id == account_id
 
     errors.add(:professional, :invalid)
+  end
+
+  def services_belong_to_account
+    return if service_ids.blank?
+
+    valid_count = account.calendario_services.where(id: service_ids).count
+    return if valid_count == service_ids.uniq.size
+
+    errors.add(:service_ids, :invalid)
+  end
+
+  def payer_kinds_are_valid
+    return if payer_kinds.blank?
+    return if (payer_kinds - Calendario::Payer.kinds.keys).empty?
+
+    errors.add(:payer_kinds, :invalid)
   end
 end

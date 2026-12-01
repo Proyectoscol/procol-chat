@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
-import { useStore } from 'dashboard/composables/store';
+import { useStore, useMapGetter } from 'dashboard/composables/store';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import DatePicker from 'vue-datepicker-next';
@@ -15,6 +15,25 @@ const emit = defineEmits(['close', 'created']);
 
 const { t } = useI18n();
 const store = useStore();
+
+const PAYER_KINDS = [
+  'particular',
+  'eps',
+  'plan_complementario',
+  'prepagada',
+  'poliza',
+];
+
+const allServices = useMapGetter('calendarioServices/getServices');
+// Solo los servicios que este profesional de verdad presta -- mismo join
+// (Calendario::ServiceProfessional) que ya filtra el resto del modulo, para
+// no ofrecer "habilitar" un servicio que el profesional ni siquiera tiene
+// asignado.
+const professionalServices = computed(() =>
+  allServices.value.filter(service =>
+    (service.professional_ids || []).includes(Number(props.professionalId))
+  )
+);
 
 // "YYYY-MM-DD" en hora local -- nunca toISOString(), que correria la fecha
 // un dia para cualquier zona negativa (America/Bogota es UTC-5). Mismo bug ya
@@ -34,7 +53,30 @@ const selectedDate = ref(new Date());
 // clic apurado no debe abrir "manana" por omision.
 const timeWindow = ref('');
 const notes = ref('');
+// Vacios = acepta todos los servicios/tipos de pagador del profesional --
+// mismo convenio "vacio = todos" que Calendario::AppointmentEventTrigger.
+const startTime = ref('');
+const serviceIds = ref([]);
+const payerKinds = ref([]);
 const isSubmitting = ref(false);
+
+const payerKindOptions = computed(() =>
+  PAYER_KINDS.map(kind => ({
+    value: kind,
+    label: t(`CALENDARIO.PAYERS.KIND_VALUES.${kind.toUpperCase()}`),
+  }))
+);
+
+const toggleInArray = (arrayRef, value) => {
+  const index = arrayRef.value.indexOf(value);
+  if (index === -1) {
+    arrayRef.value = [...arrayRef.value, value];
+  } else {
+    arrayRef.value = arrayRef.value.filter(item => item !== value);
+  }
+};
+const toggleService = id => toggleInArray(serviceIds, id);
+const togglePayerKind = kind => toggleInArray(payerKinds, kind);
 
 const timeWindowOptions = [
   {
@@ -79,6 +121,9 @@ const submit = async () => {
         date,
         time_window: timeWindow.value,
         notes: notes.value || null,
+        start_time: startTime.value || null,
+        service_ids: serviceIds.value,
+        payer_kinds: payerKinds.value,
       });
       opened += 1;
     } catch (error) {
@@ -148,6 +193,79 @@ const submit = async () => {
             {{ t(option.label) }}
           </button>
         </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm text-n-slate-12">{{
+          t('CALENDARIO.SCHEDULES.OPEN_MULTIPLE.START_TIME_LABEL')
+        }}</label>
+        <input
+          v-model="startTime"
+          type="time"
+          class="w-full rounded-lg border border-n-weak bg-transparent px-3 py-2 text-sm"
+        />
+      </div>
+
+      <div v-if="professionalServices.length" class="flex flex-col gap-1">
+        <label class="text-sm text-n-slate-12">{{
+          t('CALENDARIO.SCHEDULES.OPEN_MULTIPLE.SERVICE_LABEL')
+        }}</label>
+        <div
+          class="grid grid-cols-2 gap-x-3 gap-y-1 p-2 border rounded-lg border-n-weak max-h-32 overflow-y-auto"
+        >
+          <div
+            v-for="service in professionalServices"
+            :key="service.id"
+            class="flex items-center gap-2"
+          >
+            <input
+              :id="`open-day-service-${service.id}`"
+              type="checkbox"
+              :checked="serviceIds.includes(service.id)"
+              @change="toggleService(service.id)"
+            />
+            <label
+              :for="`open-day-service-${service.id}`"
+              class="text-sm text-n-slate-12"
+            >
+              {{ service.name }}
+            </label>
+          </div>
+        </div>
+        <p class="text-xs text-n-slate-10">
+          {{ t('CALENDARIO.SCHEDULES.OPEN_MULTIPLE.SERVICE_HINT') }}
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label class="text-sm text-n-slate-12">{{
+          t('CALENDARIO.SCHEDULES.OPEN_MULTIPLE.PAYER_KIND_LABEL')
+        }}</label>
+        <div
+          class="grid grid-cols-2 gap-x-3 gap-y-1 p-2 border rounded-lg border-n-weak"
+        >
+          <div
+            v-for="option in payerKindOptions"
+            :key="option.value"
+            class="flex items-center gap-2"
+          >
+            <input
+              :id="`open-day-payer-kind-${option.value}`"
+              type="checkbox"
+              :checked="payerKinds.includes(option.value)"
+              @change="togglePayerKind(option.value)"
+            />
+            <label
+              :for="`open-day-payer-kind-${option.value}`"
+              class="text-sm text-n-slate-12"
+            >
+              {{ option.label }}
+            </label>
+          </div>
+        </div>
+        <p class="text-xs text-n-slate-10">
+          {{ t('CALENDARIO.SCHEDULES.OPEN_MULTIPLE.PAYER_KIND_HINT') }}
+        </p>
       </div>
 
       <TextArea

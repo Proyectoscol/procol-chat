@@ -315,6 +315,11 @@
         "WINDOW_MORNING": "Mañana",
         "WINDOW_AFTERNOON": "Tarde",
         "WINDOW_FULL_DAY": "Todo el día",
+        "START_TIME_LABEL": "Hora de inicio (opcional)",
+        "SERVICE_LABEL": "Servicios habilitados (opcional)",
+        "SERVICE_HINT": "Si no eliges ninguno, se habilitan todos los servicios de este profesional.",
+        "PAYER_KIND_LABEL": "Tipos de atención aceptados (opcional)",
+        "PAYER_KIND_HINT": "Si no eliges ninguno, se acepta cualquier tipo de pagador.",
         "NOTES_LABEL": "Notas (opcional)",
         "SUBMIT": "Aplicar",
         "SUMMARY": "{opened} fecha(s) abiertas, {skipped} ya estaban abiertas"

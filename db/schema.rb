@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_30_233600) do
+ActiveRecord::Schema[7.1].define(version: 2026_11_30_234000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -574,10 +574,14 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_30_233600) do
     t.text "notes"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.time "start_time"
+    t.bigint "service_ids", default: [], null: false, array: true
+    t.string "payer_kinds", default: [], null: false, array: true
     t.index ["account_id"], name: "index_calendario_open_days_on_account_id"
     t.index ["opened_by_id"], name: "index_calendario_open_days_on_opened_by_id"
     t.index ["professional_id", "date", "time_window"], name: "index_calendario_open_days_on_professional_date_window"
     t.index ["professional_id"], name: "index_calendario_open_days_on_professional_id"
+    t.index ["service_ids"], name: "index_calendario_open_days_on_service_ids", using: :gin
   end
 
   create_table "calendario_payers", force: :cascade do |t|

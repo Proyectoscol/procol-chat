@@ -1,5 +1,5 @@
 class Api::V1::Accounts::Calendario::OpenDaysController < Api::V1::Accounts::BaseController
-  wrap_parameters :open_day, include: %i[professional_id date time_window notes force]
+  wrap_parameters :open_day, include: %i[professional_id date time_window notes start_time service_ids payer_kinds force]
 
   before_action :check_authorization
 
@@ -14,7 +14,7 @@ class Api::V1::Accounts::Calendario::OpenDaysController < Api::V1::Accounts::Bas
     warning = open_day.duplicate?
     if warning && !force_param
       render json: { error: I18n.t('calendario.open_days.duplicate', default: 'An agenda is already open for this date and window'),
-                      warning: 'duplicate' }, status: :conflict
+                     warning: 'duplicate' }, status: :conflict
       return
     end
 
@@ -38,14 +38,16 @@ class Api::V1::Accounts::Calendario::OpenDaysController < Api::V1::Accounts::Bas
   end
 
   def open_day_params
-    params.require(:open_day).permit(:professional_id, :date, :time_window, :notes, :force)
+    params.require(:open_day).permit(:professional_id, :date, :time_window, :notes, :start_time, :force,
+                                     service_ids: [], payer_kinds: [])
   end
 
   def serialize(open_day)
     {
       id: open_day.id, professional_id: open_day.professional_id, professional_name: open_day.professional.name,
       date: open_day.date, time_window: open_day.time_window, notes: open_day.notes,
-      opened_by_name: open_day.opened_by&.name
+      start_time: open_day.start_time&.strftime('%H:%M'), service_ids: open_day.service_ids,
+      payer_kinds: open_day.payer_kinds, opened_by_name: open_day.opened_by&.name
     }
   end
 
