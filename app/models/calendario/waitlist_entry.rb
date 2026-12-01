@@ -69,6 +69,14 @@ class Calendario::WaitlistEntry < ApplicationRecord
   # contactos que entraron a la lista antes de esta regla.
   validate :contact_has_phone_number, on: :create
 
+  # Pedido explicito del usuario: a veces se agrega a alguien a la lista de
+  # espera para agendarle cita de inmediato despues (ej. recepcion ya tiene
+  # un cupo real en mente) -- en ese caso el mensaje "quedaste en lista de
+  # espera" no aplica, se le va a avisar de la cita, no de la espera.
+  # Opcional por fila (nunca se guarda en la BD, solo en memoria del objeto
+  # igual que Appointment#historical_import).
+  attr_accessor :skip_notification
+
   after_create :send_confirmation_message
 
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
@@ -132,6 +140,8 @@ class Calendario::WaitlistEntry < ApplicationRecord
   # servicio) -- cada uno corre independiente, uno fallando no afecta a los
   # demas.
   def send_confirmation_message
+    return if skip_notification
+
     triggers = account.calendario_appointment_event_triggers.active.for_kind('on_waitlist_entry_create')
                       .select { |trigger| trigger.applies_to_waitlist_entry?(self) }
     triggers.each { |trigger| run_confirmation_trigger(trigger) }

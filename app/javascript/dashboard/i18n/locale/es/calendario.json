@@ -384,6 +384,7 @@
         "SPECIALTY_LABEL": "Especialidad",
         "SPECIALTY_PLACEHOLDER": "Selecciona una especialidad",
         "NOTES_LABEL": "Notas",
+        "SEND_CONFIRMATION_LABEL": "Enviar mensaje de confirmación por WhatsApp",
         "DUPLICATE_WARNING": "Este contacto ya estuvo en lista de espera para este profesional/especialidad y servicio.",
         "DUPLICATE_PENDING_CONFIRM": "Este contacto ya está esperando por este mismo profesional/especialidad y servicio. Presiona de nuevo para agregarlo igual.",
         "SUBMIT": "Agregar a la lista",

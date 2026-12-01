@@ -277,6 +277,12 @@ const newEntryProfessionalId = ref('');
 const assigneeMode = ref('professional');
 const newEntrySpecialtyId = ref('');
 const newEntryNotes = ref('');
+// Pedido explicito del usuario: a veces se agrega a alguien a la lista de
+// espera para agendarle cita de inmediato despues -- en ese caso el mensaje
+// "quedaste en lista de espera" no aplica. Por defecto SI se envia (el
+// caso normal); solo aparece al CREAR, no al editar (editar nunca reenvia,
+// el disparador corre una sola vez al crear la entrada).
+const sendConfirmationMessage = ref(true);
 const isCreatingEntry = ref(false);
 const isDuplicate = ref(false);
 // Confirmacion explicita tras un 409 de duplicado pendiente real (mismo
@@ -360,6 +366,7 @@ const resetAddForm = () => {
   assigneeMode.value = 'professional';
   newEntrySpecialtyId.value = '';
   newEntryNotes.value = '';
+  sendConfirmationMessage.value = true;
   isDuplicate.value = false;
   pendingDuplicateConfirm.value = false;
   showCreateContactForm.value = false;
@@ -526,6 +533,7 @@ const submitAddEntry = async () => {
         // Si ya se mostro la advertencia de duplicado pendiente para este
         // mismo intento, esta es la confirmacion del usuario -- crear igual.
         force: pendingDuplicateConfirm.value,
+        skip_notification: !sendConfirmationMessage.value,
         ...assigneePayload,
       });
       useAlert(t('CALENDARIO.WAITLIST.ADD_FORM.SUCCESS'));
@@ -1040,6 +1048,18 @@ defineExpose({ fetchEntries });
           rows="2"
           class="w-full rounded-lg border border-n-weak bg-transparent px-3 py-2 text-sm"
         />
+
+        <!-- Opcional: a veces se agrega a alguien a la lista de espera para
+        agendarle cita de inmediato despues -- pedido explicito del usuario.
+        Solo aplica al crear (el mensaje se manda una sola vez, al crear la
+        entrada; editar nunca reenvia nada). -->
+        <label
+          v-if="!editingEntryId"
+          class="flex items-center gap-2 text-xs text-n-slate-11"
+        >
+          <input v-model="sendConfirmationMessage" type="checkbox" />
+          {{ t('CALENDARIO.WAITLIST.ADD_FORM.SEND_CONFIRMATION_LABEL') }}
+        </label>
 
         <div class="flex items-center justify-end gap-2 mt-1">
           <Button

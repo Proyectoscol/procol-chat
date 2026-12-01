@@ -1,5 +1,6 @@
 class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accounts::BaseController
-  wrap_parameters :waitlist_entry, include: %i[contact_id professional_id specialty_id service_id notes status force]
+  wrap_parameters :waitlist_entry,
+                  include: %i[contact_id professional_id specialty_id service_id notes status force skip_notification]
 
   before_action :check_authorization
   before_action :fetch_entry, only: [:update, :destroy]
@@ -39,7 +40,8 @@ class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accoun
   end
 
   def create
-    entry = Current.account.calendario_waitlist_entries.new(entry_params.except(:force))
+    entry = Current.account.calendario_waitlist_entries.new(entry_params.except(:force, :skip_notification))
+    entry.skip_notification = skip_notification_param
     if entry.duplicate_pending? && !force_param
       render json: { error: I18n.t('calendario.waitlist_entries.duplicate_pending',
                                    default: 'This contact is already pending for this professional/specialty and service'),
@@ -83,9 +85,15 @@ class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accoun
     ActiveModel::Type::Boolean.new.cast(params.dig(:waitlist_entry, :force))
   end
 
+  # En blanco (no enviado por clientes viejos) = false = se manda la
+  # confirmacion normal, comportamiento de siempre.
+  def skip_notification_param
+    ActiveModel::Type::Boolean.new.cast(params.dig(:waitlist_entry, :skip_notification))
+  end
+
   def entry_params
     params.require(:waitlist_entry).permit(:contact_id, :professional_id, :specialty_id, :service_id, :notes, :status,
-                                           :force)
+                                           :force, :skip_notification)
   end
 
   def serialize(entry)
