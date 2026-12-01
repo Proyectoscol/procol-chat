@@ -7,6 +7,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import TextArea from 'dashboard/components-next/textarea/TextArea.vue';
 import DatePicker from 'vue-datepicker-next';
 import { ES_DATEPICKER_LANG } from '../helpers/datepickerLang';
+import { payerKindOptions as buildPayerKindOptions } from '../helpers/payerKinds';
 
 const props = defineProps({
   professionalId: { type: [Number, String], required: true },
@@ -15,14 +16,6 @@ const emit = defineEmits(['close', 'created']);
 
 const { t } = useI18n();
 const store = useStore();
-
-const PAYER_KINDS = [
-  'particular',
-  'eps',
-  'plan_complementario',
-  'prepagada',
-  'poliza',
-];
 
 const allServices = useMapGetter('calendarioServices/getServices');
 // Solo los servicios que este profesional de verdad presta -- mismo join
@@ -60,12 +53,7 @@ const serviceIds = ref([]);
 const payerKinds = ref([]);
 const isSubmitting = ref(false);
 
-const payerKindOptions = computed(() =>
-  PAYER_KINDS.map(kind => ({
-    value: kind,
-    label: t(`CALENDARIO.PAYERS.KIND_VALUES.${kind.toUpperCase()}`),
-  }))
-);
+const payerKindOptions = computed(() => buildPayerKindOptions(t));
 
 const toggleInArray = (arrayRef, value) => {
   const index = arrayRef.value.indexOf(value);

@@ -11,6 +11,7 @@ import calendarioWaitlistEntriesAPI from 'dashboard/api/calendarioWaitlistEntrie
 import { classifyContactQuery } from '../helpers/classifyContactQuery';
 import { splitName } from '@chatwoot/utils';
 import { GRID_FONT_CLASS } from '../helpers/excelGridStyles';
+import { payerKindOptions as buildPayerKindOptions } from '../helpers/payerKinds';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -34,6 +35,10 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'book', 'update:serviceId']);
 
+// Sentinel para "sin entidad/EPS" -- un contacto sin payer no tiene ningun
+// kind real, no es uno de los 5 valores de Calendario::Payer#kind.
+const NO_PAYER_FILTER_VALUE = 'none';
+
 const { t } = useI18n();
 const store = useStore();
 
@@ -55,6 +60,7 @@ const removingEntry = ref(null);
 // a quienes volvieron por una cancelacion.
 const filterOrigin = ref('');
 const localServiceId = ref('');
+const filterPayerKind = ref('');
 const sortBy = ref('oldest');
 
 // En modo inline el filtro de servicio vive en el padre (Agendas) y se
@@ -83,6 +89,14 @@ const serviceFilterOptions = computed(() => [
     label: service.name,
   })),
 ]);
+const payerKindFilterOptions = computed(() => [
+  { value: '', label: t('CALENDARIO.WAITLIST.FILTERS.PAYER_KIND_ALL') },
+  ...buildPayerKindOptions(t),
+  {
+    value: NO_PAYER_FILTER_VALUE,
+    label: t('CALENDARIO.WAITLIST.FILTERS.PAYER_KIND_NONE'),
+  },
+]);
 const sortOptions = computed(() => [
   { value: 'oldest', label: t('CALENDARIO.WAITLIST.FILTERS.SORT_OLDEST') },
   { value: 'newest', label: t('CALENDARIO.WAITLIST.FILTERS.SORT_NEWEST') },
@@ -104,6 +118,12 @@ const serviceFilterLabel = computed(
   () =>
     serviceFilterOptions.value.find(
       opt => opt.value === effectiveServiceId.value
+    )?.label || ''
+);
+const payerKindFilterLabel = computed(
+  () =>
+    payerKindFilterOptions.value.find(
+      opt => opt.value === filterPayerKind.value
     )?.label || ''
 );
 const sortOptionLabel = computed(
@@ -149,6 +169,13 @@ const entries = computed(() => {
   }
   if (effectiveServiceId.value) {
     list = list.filter(entry => entry.service_id === effectiveServiceId.value);
+  }
+  if (filterPayerKind.value === NO_PAYER_FILTER_VALUE) {
+    list = list.filter(entry => !entry.contact_payer_kind);
+  } else if (filterPayerKind.value) {
+    list = list.filter(
+      entry => entry.contact_payer_kind === filterPayerKind.value
+    );
   }
   if (sortBy.value === 'service') {
     list.sort((a, b) => a.service_name.localeCompare(b.service_name, 'es'));
@@ -606,6 +633,33 @@ defineExpose({ fetchEntries });
             >
               <option
                 v-for="option in serviceFilterOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-col gap-0.5 min-w-0 flex-1">
+          <label class="text-[11px] text-n-slate-11">{{
+            t('CALENDARIO.WAITLIST.FILTERS.PAYER_KIND_LABEL')
+          }}</label>
+          <div
+            class="relative flex items-center h-6 border border-n-slate-5 bg-n-solid-1 px-1 overflow-hidden"
+          >
+            <span class="flex-1 truncate pointer-events-none">{{
+              payerKindFilterLabel
+            }}</span>
+            <span
+              class="i-lucide-chevron-down size-3 text-n-slate-10 shrink-0 pointer-events-none"
+            />
+            <select
+              v-model="filterPayerKind"
+              class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            >
+              <option
+                v-for="option in payerKindFilterOptions"
                 :key="option.value"
                 :value="option.value"
               >

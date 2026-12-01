@@ -72,7 +72,7 @@ class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accoun
     {
       id: entry.id, status: entry.status, notes: entry.notes, origin: entry.origin, created_at: entry.created_at,
       contact_id: entry.contact_id, contact_name: entry.contact.name, contact_phone_number: entry.contact.phone_number,
-      contact_payer_name: entry.contact.payer&.name,
+      contact_payer_name: entry.contact.payer&.name, contact_payer_kind: entry.contact.payer&.kind,
       professional_id: entry.professional_id, professional_name: entry.professional&.name,
       specialty_id: entry.specialty_id, specialty_name: entry.specialty&.name,
       service_id: entry.service_id, service_name: entry.service.name

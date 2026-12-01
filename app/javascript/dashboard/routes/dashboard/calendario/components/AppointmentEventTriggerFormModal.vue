@@ -8,6 +8,7 @@ import Select from 'dashboard/components-next/select/Select.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import WhatsAppTemplateParser from 'dashboard/components-next/whatsapp/WhatsAppTemplateParser.vue';
+import { payerKindOptions as buildPayerKindOptions } from '../helpers/payerKinds';
 
 const props = defineProps({
   trigger: { type: Object, default: null },
@@ -49,14 +50,6 @@ const TARGET_STATUSES = [
   'attended',
   'no_show',
   'cancelled',
-];
-
-const PAYER_KINDS = [
-  'particular',
-  'eps',
-  'plan_complementario',
-  'prepagada',
-  'poliza',
 ];
 
 const triggerKind = ref('on_create');
@@ -227,12 +220,7 @@ const targetStatusOptions = computed(() => [
   })),
 ]);
 
-const payerKindOptions = computed(() =>
-  PAYER_KINDS.map(kind => ({
-    value: kind,
-    label: t(`CALENDARIO.PAYERS.KIND_VALUES.${kind.toUpperCase()}`),
-  }))
-);
+const payerKindOptions = computed(() => buildPayerKindOptions(t));
 
 const toggleInArray = (arrayRef, value) => {
   const index = arrayRef.value.indexOf(value);
