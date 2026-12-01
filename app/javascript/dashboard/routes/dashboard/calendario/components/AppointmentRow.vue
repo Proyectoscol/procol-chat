@@ -148,12 +148,19 @@ const commitAmountToCollect = event => {
       {{ appointment.payer_name }}
     </span>
 
-    <span class="flex items-center h-full px-1 border-r border-n-slate-5">
-      <!-- Un <input type="number"> sin resetear conserva el cromo nativo
-      del SO (fondo gris, borde, radio, flechas de incremento) -- visible
-      como una pastilla gris flotando en vez de ocupar la celda completa
-      (bug real reportado por el usuario). appearance-none + quitar las
-      spin buttons de Webkit/Firefox + border-0/rounded-none explicitos. -->
+    <span
+      class="flex items-center h-full px-1 border-r border-n-slate-5 overflow-hidden"
+    >
+      <!-- Dos bugs reales reportados por el usuario con capturas de
+      pantalla en produccion: (1) el cromo nativo del input numerico sin
+      resetear se veia como una pastilla gris (appearance-none + quitar
+      spin buttons + border/padding en 0, ya corregido). (2) ese input,
+      SIN overflow-hidden en su <span> contenedor (a diferencia de todas
+      las demas celdas de esta fila), se desbordaba fuera de la fila fija
+      de 24px (h-6 en el div raiz) y quedaba flotando visualmente entre
+      dos filas -- leading-none fuerza su caja de texto a no exceder la
+      altura de la celda, y overflow-hidden en el <span> recorta cualquier
+      resto si aun asi se pasara. -->
       <input
         v-model="amountToCollectInput"
         type="number"
@@ -161,7 +168,7 @@ const commitAmountToCollect = event => {
         step="1000"
         :disabled="updating"
         placeholder="—"
-        class="w-full h-full m-0 border-0 rounded-none bg-transparent p-0 text-right tabular-nums outline-none appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield] disabled:cursor-default placeholder:text-n-slate-8"
+        class="w-full h-full m-0 border-0 rounded-none bg-transparent p-0 text-right leading-none tabular-nums outline-none appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield] disabled:cursor-default placeholder:text-n-slate-8"
         @click.stop
         @change="commitAmountToCollect"
       />
