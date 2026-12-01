@@ -16,7 +16,12 @@ class Twilio::SendOnTwilioService < Base::SendOnChannelService
     { success: true, message_id: twilio_message.sid }
   rescue Twilio::REST::TwilioError, Twilio::REST::RestError => e
     Rails.logger.error "Failed to send Twilio template message: #{e.message}"
-    { success: false, error: e.message }
+    # code: expone el codigo de error de Twilio (ej. 63024 "channel could
+    # not find a WhatsApp User for this number") para que quien lea el error
+    # (nota privada de Calendario::AppointmentTriggerRunner, log) sepa si es
+    # un numero sin WhatsApp o un fallo distinto -- e.code solo existe en
+    # Twilio::REST::RestError, no en TwilioError generico.
+    { success: false, error: e.message, code: e.respond_to?(:code) ? e.code : nil }
   end
 
   private

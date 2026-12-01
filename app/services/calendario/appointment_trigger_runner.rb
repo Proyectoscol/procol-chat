@@ -308,7 +308,33 @@ class Calendario::AppointmentTriggerRunner
     message.source_id = result[:message_id] if success && result[:message_id].present?
     message.status = :failed unless success
     message.save!
+    warn_send_failed(message.conversation, result) unless success
     success
+  end
+
+  # Pedido explicito del usuario: no reintentar automaticamente por el
+  # numero secundario (ver checklist "numeros alternos") -- solo dejar
+  # visible, en una nota privada aparte de la burbuja generica de "fallo el
+  # envio" que ya deja Chatwoot, que esto es una cita real sin notificar y
+  # que alguien debe llamar al paciente. Si hay un telefono secundario
+  # declarado, se lo sugiere para que RECEPCION decida si tambien intenta
+  # por ahi -- nunca un envio automatico, ese dato ni siquiera es un
+  # ContactInbox real hoy (ver secondary_phone_number en Contact).
+  def warn_send_failed(conversation, result)
+    return if conversation.blank?
+
+    secondary = contact.secondary_phone_number.presence
+    detail = [result[:code] ? "código #{result[:code]}" : nil, result[:error]].compact.join(': ')
+    text = '⚠️ No se pudo enviar este mensaje de la cita por WhatsApp ' \
+           "(#{detail.presence || 'puede que el número no tenga WhatsApp'}). " \
+           "Por favor llama al paciente al #{contact.phone_number}" \
+           "#{secondary ? " (o intenta con su número alterno: #{secondary})" : ''}."
+    conversation.messages.create!(
+      account: account, inbox: inbox, sender: Current.user, private: true,
+      message_type: :outgoing, content: text
+    )
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: account).capture_exception
   end
 
   # El mapeo { "1" => "appointment.date", "2" => "contact.name", ... } se
