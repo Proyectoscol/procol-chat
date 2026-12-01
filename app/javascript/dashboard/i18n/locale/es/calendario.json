@@ -166,6 +166,7 @@
         "PHONE": "Teléfono",
         "SERVICE": "Servicio",
         "PAYER": "Entidad",
+        "AMOUNT_TO_COLLECT": "Valor a cobrar",
         "CHAT": "Chat",
         "PROFESSIONAL": "Profesional",
         "STATUS": "Estado",

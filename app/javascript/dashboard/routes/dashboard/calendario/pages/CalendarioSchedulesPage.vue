@@ -642,6 +642,23 @@ const setStatus = async (appointment, status) => {
   }
 };
 
+const setAmountToCollect = async (appointment, amountToCollect) => {
+  updatingAppointmentId.value = appointment.id;
+  try {
+    await store.dispatch('calendarioAppointments/update', {
+      id: appointment.id,
+      amount_to_collect: amountToCollect,
+    });
+    useAlert(t('CALENDARIO.APPOINTMENTS.UPDATE_SUCCESS'));
+  } catch (error) {
+    useAlert(
+      error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.UPDATE_ERROR')
+    );
+  } finally {
+    updatingAppointmentId.value = null;
+  }
+};
+
 const bookFromWaitlist = entry => {
   resetPresets();
   presetContact.value = { id: entry.contact_id, name: entry.contact_name };
@@ -905,6 +922,9 @@ onMounted(async () => {
                   <span :class="GRID_HEADER_CELL_CLASS">{{
                     t('CALENDARIO.APPOINTMENTS.TABLE.PAYER')
                   }}</span>
+                  <span :class="GRID_HEADER_CELL_CLASS" class="justify-end">{{
+                    t('CALENDARIO.APPOINTMENTS.TABLE.AMOUNT_TO_COLLECT')
+                  }}</span>
                   <span :class="GRID_HEADER_CELL_CLASS" />
                   <span :class="GRID_HEADER_CELL_CLASS">{{
                     t('CALENDARIO.APPOINTMENTS.TABLE.STATUS')
@@ -1057,6 +1077,7 @@ onMounted(async () => {
                               @open-detail="openDetailModal"
                               @open-conversation="openConversation"
                               @set-status="setStatus"
+                              @set-amount-to-collect="setAmountToCollect"
                               @reschedule="openRescheduleModal"
                               @quick-book-after="openQuickBookAfter"
                               @delete="openDeleteModal"

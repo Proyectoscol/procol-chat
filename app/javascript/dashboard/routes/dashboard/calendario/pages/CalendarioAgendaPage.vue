@@ -222,6 +222,15 @@ const escapeHtml = value =>
 const statusLabel = status =>
   t(`CALENDARIO.APPOINTMENTS.STATUS.${status.toUpperCase()}`);
 
+const formatAmountToCollect = amount =>
+  amount != null
+    ? amount.toLocaleString('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0,
+      })
+    : '';
+
 // Pedido explicito del usuario: "imprimir... cada profesional de forma
 // organizada, uno debajo del otro... tipo Excel" -- una ventana nueva con
 // una tabla simple por profesional (groupedByProfessional ya trae los
@@ -246,7 +255,7 @@ const printAgenda = () => {
             <thead>
               <tr>
                 <th>Hora</th><th>Paciente</th><th>Documento</th><th>Teléfono</th>
-                <th>Servicio</th><th>Entidad</th><th>Estado</th>
+                <th>Servicio</th><th>Entidad</th><th>Valor a cobrar</th><th>Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -260,6 +269,7 @@ const printAgenda = () => {
                       <td>${escapeHtml(appointment.contact_phone_number)}</td>
                       <td>${escapeHtml(appointment.service_name)}</td>
                       <td>${escapeHtml(appointment.payer_name)}</td>
+                      <td>${escapeHtml(formatAmountToCollect(appointment.amount_to_collect))}</td>
                       <td>${escapeHtml(statusLabel(appointment.status))}</td>
                     </tr>
                   `
@@ -429,6 +439,23 @@ const setStatus = async (appointment, status) => {
   }
 };
 
+const setAmountToCollect = async (appointment, amountToCollect) => {
+  updatingAppointmentId.value = appointment.id;
+  try {
+    await store.dispatch('calendarioAppointments/update', {
+      id: appointment.id,
+      amount_to_collect: amountToCollect,
+    });
+    useAlert(t('CALENDARIO.APPOINTMENTS.UPDATE_SUCCESS'));
+  } catch (error) {
+    useAlert(
+      error?.response?.data?.error || t('CALENDARIO.APPOINTMENTS.UPDATE_ERROR')
+    );
+  } finally {
+    updatingAppointmentId.value = null;
+  }
+};
+
 onMounted(async () => {
   try {
     await Promise.all([
@@ -547,6 +574,9 @@ onMounted(async () => {
         <span :class="GRID_HEADER_CELL_CLASS">{{
           t('CALENDARIO.APPOINTMENTS.TABLE.PAYER')
         }}</span>
+        <span :class="GRID_HEADER_CELL_CLASS" class="justify-end">{{
+          t('CALENDARIO.APPOINTMENTS.TABLE.AMOUNT_TO_COLLECT')
+        }}</span>
         <span :class="GRID_HEADER_CELL_CLASS" />
         <span :class="GRID_HEADER_CELL_CLASS">{{
           t('CALENDARIO.APPOINTMENTS.TABLE.STATUS')
@@ -599,6 +629,7 @@ onMounted(async () => {
               @open-detail="openDetailModal"
               @open-conversation="openConversation"
               @set-status="setStatus"
+              @set-amount-to-collect="setAmountToCollect"
               @reschedule="openRescheduleModal"
               @quick-book-after="openQuickBookAfter"
               @delete="openDeleteModal"

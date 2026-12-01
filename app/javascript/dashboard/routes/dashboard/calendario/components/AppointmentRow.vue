@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { frontendURL } from 'dashboard/helper/URLHelper';
 import {
@@ -22,6 +22,7 @@ const emit = defineEmits([
   'open-detail',
   'open-conversation',
   'set-status',
+  'setAmountToCollect',
   'reschedule',
   'quick-book-after',
   'delete',
@@ -68,6 +69,25 @@ const timeRangeLabel = computed(
   () =>
     `${formatInstantTimeEs(props.appointment.starts_at)}-${formatInstantTimeEs(props.appointment.ends_at)}`
 );
+
+// amount_to_collect es control interno (lo que de verdad hay que cobrar en
+// la cita), distinto de appointment.price (precio de catalogo calculado por
+// servicio/pagador) -- edicion inline directa desde la grilla, pedido
+// explicito del usuario.
+const amountToCollectInput = ref(props.appointment.amount_to_collect ?? '');
+watch(
+  () => props.appointment.amount_to_collect,
+  value => {
+    amountToCollectInput.value = value ?? '';
+  }
+);
+
+const commitAmountToCollect = event => {
+  const raw = event.target.value;
+  const parsed = raw === '' ? null : Number(raw);
+  if (parsed === (props.appointment.amount_to_collect ?? null)) return;
+  emit('setAmountToCollect', props.appointment, parsed);
+};
 </script>
 
 <template>
@@ -126,6 +146,20 @@ const timeRangeLabel = computed(
       class="flex items-center h-full px-1.5 border-r border-n-slate-5 truncate"
     >
       {{ appointment.payer_name }}
+    </span>
+
+    <span class="flex items-center h-full px-1 border-r border-n-slate-5">
+      <input
+        v-model="amountToCollectInput"
+        type="number"
+        min="0"
+        step="1000"
+        :disabled="updating"
+        placeholder="—"
+        class="w-full h-full bg-transparent text-right tabular-nums outline-none disabled:cursor-default placeholder:text-n-slate-8"
+        @click.stop
+        @change="commitAmountToCollect"
+      />
     </span>
 
     <span

@@ -1,11 +1,12 @@
 // Estilo "cuadricula tipo Excel" compartido entre AppointmentRow y el
 // encabezado de columnas de Agenda/Agendas -- pedido explicito del usuario:
 // densidad alta, bordes rectos de 1px, filas bajas, tipografia clasica.
-// Las mismas 11 columnas (hora, paciente, documento, telefono, servicio,
-// entidad, chat, estado, reagendar, agendar-despues, borrar) se usan en los
-// dos lugares, por eso la plantilla de grid vive en un solo sitio.
+// Las mismas 12 columnas (hora, paciente, documento, telefono, servicio,
+// entidad, valor a cobrar, chat, estado, reagendar, agendar-despues, borrar)
+// se usan en los dos lugares, por eso la plantilla de grid vive en un solo
+// sitio.
 export const GRID_COLUMNS_CLASS =
-  'grid-cols-[5.5rem_minmax(0,1.4fr)_5.5rem_5rem_minmax(0,1fr)_minmax(0,0.8fr)_1.25rem_7rem_1.5rem_1.5rem_1.5rem]';
+  'grid-cols-[5.5rem_minmax(0,1.4fr)_5.5rem_5rem_minmax(0,1fr)_minmax(0,0.8fr)_5rem_1.25rem_7rem_1.5rem_1.5rem_1.5rem]';
 
 // Tipografia clasica (Excel / sistemas administrativos de Windows) en vez
 // de la fuente moderna del resto de la app -- arbitrary value de Tailwind,
