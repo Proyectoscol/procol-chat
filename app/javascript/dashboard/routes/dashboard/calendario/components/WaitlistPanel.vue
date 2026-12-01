@@ -279,6 +279,11 @@ const newEntrySpecialtyId = ref('');
 const newEntryNotes = ref('');
 const isCreatingEntry = ref(false);
 const isDuplicate = ref(false);
+// Confirmacion explicita tras un 409 de duplicado pendiente real (mismo
+// patron que AppointmentFormContent/force en advertencias de cita) -- la
+// alerta de isDuplicate (historico completo) es solo informativa y nunca
+// bloquea; esta SI bloquea el primer intento, pero se puede confirmar.
+const pendingDuplicateConfirm = ref(false);
 let searchTimeout = null;
 
 // --- Crear contacto nuevo sobre la marcha ---------------------------------
@@ -356,6 +361,7 @@ const resetAddForm = () => {
   newEntrySpecialtyId.value = '';
   newEntryNotes.value = '';
   isDuplicate.value = false;
+  pendingDuplicateConfirm.value = false;
   showCreateContactForm.value = false;
 };
 
@@ -445,20 +451,27 @@ const isAddFormInvalid = computed(() => {
 
 // Alerta de duplicado -- pedido explicito: "si una persona estaba en lista
 // de espera, y la segunda vez que me lo indique, como una etiqueta".
-// Mismo contacto + mismo profesional + mismo servicio (decision confirmada
-// con el usuario), contando CUALQUIER estado historico (no solo pending --
-// ver Api::V1::Accounts::Calendario::WaitlistEntriesController#check_duplicate).
+// Mismo contacto + mismo profesional/especialidad + mismo servicio (bug
+// real corregido: antes el backend solo chequeaba profesional puntual, el
+// modo especialidad nunca detectaba nada), contando CUALQUIER estado
+// historico (no solo pending -- ver
+// Api::V1::Accounts::Calendario::WaitlistEntriesController#check_duplicate).
 // No aplica mientras se esta EDITANDO una entrada existente: esa entrada
-// misma siempre "matchearia" contra si misma, lo cual no es util. Tampoco
-// aplica en modo especialidad -- el backend solo chequea duplicados por
-// profesional puntual.
+// misma siempre "matchearia" contra si misma, lo cual no es util.
 const checkForDuplicate = async () => {
+  // Cualquier cambio en los campos que definen el duplicado invalida una
+  // confirmacion anterior -- forzar la creacion de un intento viejo (otro
+  // contacto/servicio/asignado) no debe heredarse en silencio al nuevo.
+  pendingDuplicateConfirm.value = false;
+  const assigneeId =
+    assigneeMode.value === 'professional'
+      ? newEntryProfessionalId.value
+      : newEntrySpecialtyId.value;
   if (
     editingEntryId.value ||
-    assigneeMode.value !== 'professional' ||
     !selectedContactId.value ||
     !newEntryServiceId.value ||
-    !newEntryProfessionalId.value
+    !assigneeId
   ) {
     isDuplicate.value = false;
     return;
@@ -466,7 +479,9 @@ const checkForDuplicate = async () => {
   try {
     const response = await calendarioWaitlistEntriesAPI.checkDuplicate({
       contactId: selectedContactId.value,
-      professionalId: newEntryProfessionalId.value,
+      professionalId:
+        assigneeMode.value === 'professional' ? assigneeId : undefined,
+      specialtyId: assigneeMode.value === 'specialty' ? assigneeId : undefined,
       serviceId: newEntryServiceId.value,
     });
     isDuplicate.value = response.data.exists;
@@ -475,7 +490,13 @@ const checkForDuplicate = async () => {
   }
 };
 watch(
-  [selectedContactId, newEntryServiceId, newEntryProfessionalId, assigneeMode],
+  [
+    selectedContactId,
+    newEntryServiceId,
+    newEntryProfessionalId,
+    newEntrySpecialtyId,
+    assigneeMode,
+  ],
   checkForDuplicate
 );
 
@@ -502,6 +523,9 @@ const submitAddEntry = async () => {
         contact_id: selectedContactId.value,
         service_id: newEntryServiceId.value,
         notes: newEntryNotes.value,
+        // Si ya se mostro la advertencia de duplicado pendiente para este
+        // mismo intento, esta es la confirmacion del usuario -- crear igual.
+        force: pendingDuplicateConfirm.value,
         ...assigneePayload,
       });
       useAlert(t('CALENDARIO.WAITLIST.ADD_FORM.SUCCESS'));
@@ -509,9 +533,17 @@ const submitAddEntry = async () => {
     resetAddForm();
     showAddForm.value = false;
   } catch (error) {
-    useAlert(
-      error?.response?.data?.error || t('CALENDARIO.WAITLIST.ADD_FORM.ERROR')
-    );
+    if (
+      error?.response?.status === 409 &&
+      error?.response?.data?.warning === 'duplicate_pending'
+    ) {
+      pendingDuplicateConfirm.value = true;
+      useAlert(t('CALENDARIO.WAITLIST.ADD_FORM.DUPLICATE_PENDING_CONFIRM'));
+    } else {
+      useAlert(
+        error?.response?.data?.error || t('CALENDARIO.WAITLIST.ADD_FORM.ERROR')
+      );
+    }
   } finally {
     isCreatingEntry.value = false;
   }

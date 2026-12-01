@@ -72,6 +72,21 @@ class Calendario::WaitlistEntry < ApplicationRecord
   scope :for_professional, ->(professional_id) { where(professional_id: professional_id) }
   scope :for_specialty, ->(specialty_id) { where(specialty_id: specialty_id) }
 
+  # Advertencia, no bloqueo duro -- mismo criterio que Calendario::OpenDay#duplicate?:
+  # recepcion puede confirmar a sabiendas (ej. el paciente de verdad quiere
+  # dos cupos distintos). Solo compara contra PENDING -- una entrada vieja ya
+  # fulfilled/cancelled no es un duplicado real, es historial (ese caso
+  # distinto ya lo cubre el endpoint check_duplicate para la alerta
+  # informativa "ya estuvo antes").
+  def duplicate_pending?
+    return false if contact_id.blank? || service_id.blank?
+    return false if professional_id.blank? && specialty_id.blank?
+
+    scope = self.class.where(contact_id: contact_id, service_id: service_id, status: :pending).where.not(id: id)
+    scope = professional_id.present? ? scope.where(professional_id: professional_id) : scope.where(specialty_id: specialty_id)
+    scope.exists?
+  end
+
   private
 
   def professional_belongs_to_account

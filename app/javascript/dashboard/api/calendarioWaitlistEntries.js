@@ -10,11 +10,12 @@ class CalendarioWaitlistEntriesAPI extends ApiClient {
     return axios.get(this.url, { params: { professional_id: professionalId } });
   }
 
-  checkDuplicate({ contactId, professionalId, serviceId }) {
+  checkDuplicate({ contactId, professionalId, specialtyId, serviceId }) {
     return axios.get(`${this.url}/check_duplicate`, {
       params: {
         contact_id: contactId,
         professional_id: professionalId,
+        specialty_id: specialtyId,
         service_id: serviceId,
       },
     });

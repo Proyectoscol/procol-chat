@@ -1,5 +1,5 @@
 class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accounts::BaseController
-  wrap_parameters :waitlist_entry, include: %i[contact_id professional_id specialty_id service_id notes status]
+  wrap_parameters :waitlist_entry, include: %i[contact_id professional_id specialty_id service_id notes status force]
 
   before_action :check_authorization
   before_action :fetch_entry, only: [:update, :destroy]
@@ -16,23 +16,38 @@ class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accoun
     render json: entries.order(created_at: :asc).map { |entry| serialize(entry) }
   end
 
-  # Para la alerta de "ya estuvo en lista de espera para este profesional y
-  # servicio" en el formulario de agregar -- deliberadamente no reusa #index
-  # (que solo trae pending, para la lista normal): aqui si importa el
-  # historico completo (fulfilled/cancelled tambien cuentan como "ya estuvo
-  # antes"), pero solo se necesita saber si existe, no traer los datos. Solo
-  # aplica al camino de profesional puntual -- una entrada de especialidad no
-  # tiene un "duplicado" tan claro (varios pacientes nuevos esperando la
-  # misma especialidad es normal, no un error de captura).
+  # Para la alerta de "ya estuvo en lista de espera para este profesional/
+  # especialidad y servicio" en el formulario de agregar -- deliberadamente
+  # no reusa #index (que solo trae pending, para la lista normal): aqui si
+  # importa el historico completo (fulfilled/cancelled tambien cuentan como
+  # "ya estuvo antes"), pero solo se necesita saber si existe, no traer los
+  # datos. Bug real corregido: antes solo chequeaba professional_id, asi que
+  # el MISMO contacto podia repetirse sin aviso en modo especialidad.
   def check_duplicate
-    exists = params[:professional_id].present? && Current.account.calendario_waitlist_entries.exists?(
-      contact_id: params[:contact_id], professional_id: params[:professional_id], service_id: params[:service_id]
-    )
+    exists = if params[:professional_id].present?
+               Current.account.calendario_waitlist_entries.exists?(
+                 contact_id: params[:contact_id], professional_id: params[:professional_id], service_id: params[:service_id]
+               )
+             elsif params[:specialty_id].present?
+               Current.account.calendario_waitlist_entries.exists?(
+                 contact_id: params[:contact_id], specialty_id: params[:specialty_id], service_id: params[:service_id]
+               )
+             else
+               false
+             end
     render json: { exists: exists }
   end
 
   def create
-    entry = Current.account.calendario_waitlist_entries.create!(entry_params)
+    entry = Current.account.calendario_waitlist_entries.new(entry_params.except(:force))
+    if entry.duplicate_pending? && !force_param
+      render json: { error: I18n.t('calendario.waitlist_entries.duplicate_pending',
+                                   default: 'This contact is already pending for this professional/specialty and service'),
+                     warning: 'duplicate_pending' }, status: :conflict
+      return
+    end
+
+    entry.save!
     render json: serialize(entry)
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record.errors.full_messages.join(', ') }, status: :unprocessable_entity
@@ -64,8 +79,13 @@ class Api::V1::Accounts::Calendario::WaitlistEntriesController < Api::V1::Accoun
            .or(entries.where(specialty_id: professional.specialty_id))
   end
 
+  def force_param
+    ActiveModel::Type::Boolean.new.cast(params.dig(:waitlist_entry, :force))
+  end
+
   def entry_params
-    params.require(:waitlist_entry).permit(:contact_id, :professional_id, :specialty_id, :service_id, :notes, :status)
+    params.require(:waitlist_entry).permit(:contact_id, :professional_id, :specialty_id, :service_id, :notes, :status,
+                                           :force)
   end
 
   def serialize(entry)
