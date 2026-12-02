@@ -747,6 +747,11 @@ const rawMenuItems = computed(() => {
           label: t('SIDEBAR.REPORTS_BOT'),
           to: accountScopedRoute('bot_reports'),
         },
+        {
+          name: 'Reports Completitud',
+          label: t('SIDEBAR.REPORTS_COMPLETITUD'),
+          to: accountScopedRoute('mazda_completitud_reports'),
+        },
       ],
     },
     {

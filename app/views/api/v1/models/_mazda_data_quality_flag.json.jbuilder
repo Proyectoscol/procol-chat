@@ -1,0 +1,12 @@
+json.id resource.id
+json.flag_type resource.flag_type
+json.severity resource.severity
+json.subject resource.subject
+json.description resource.description
+json.source_table resource.source_table
+json.source_id resource.source_id
+json.status resource.status
+json.resolution_note resource.resolution_note
+json.reviewed_by_name resource.reviewed_by&.name
+json.reviewed_at resource.reviewed_at
+json.detected_at resource.detected_at

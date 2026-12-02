@@ -43,6 +43,8 @@ gem 'json_refs'
 gem 'rack-attack', '>= 6.7.0'
 # a utility tool for streaming, flexible and safe downloading of remote files
 gem 'down'
+# Parses the Mazda pedidos/completitud .xlsx exports from Salesforce
+gem 'roo'
 # SSRF-safe URL fetching
 gem 'ssrf_filter', '~> 1.5'
 # authentication type to fetch and send mail over oauth2.0

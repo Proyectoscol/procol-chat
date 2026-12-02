@@ -1,0 +1,11 @@
+json.id resource.id
+json.file_type resource.file_type
+json.original_filename resource.original_filename
+json.uploaded_at resource.uploaded_at
+json.uploaded_by_name resource.uploaded_by&.name
+json.row_count resource.row_count
+json.rows_inserted resource.rows_inserted
+json.rows_updated resource.rows_updated
+json.rows_skipped resource.rows_skipped
+json.status resource.status
+json.error_detail resource.error_detail

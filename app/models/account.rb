@@ -73,6 +73,10 @@ class Account < ApplicationRecord
   has_many :macros, dependent: :destroy_async
   has_many :campaigns, dependent: :destroy_async
   has_many :canned_responses, dependent: :destroy_async
+  has_many :mazda_import_batches, dependent: :destroy_async
+  has_many :mazda_orders, dependent: :destroy_async
+  has_many :mazda_opportunities, dependent: :destroy_async
+  has_many :mazda_data_quality_flags, dependent: :destroy_async
   has_many :categories, dependent: :destroy_async, class_name: '::Category'
   has_many :contacts, dependent: :destroy_async
   has_many :conversations, dependent: :destroy_async

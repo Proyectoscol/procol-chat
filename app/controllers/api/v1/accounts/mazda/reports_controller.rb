@@ -1,0 +1,60 @@
+class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseController
+  before_action :check_admin_authorization?
+
+  def show
+    builder = Mazda::ReportBuilder.new(Current.account, report_params)
+
+    render json: {
+      filter_options: builder.filter_options,
+      summary: builder.summary,
+      anomalies: anomalies_json(builder.anomalies),
+      orders_by_month: builder.orders_by_month,
+      orders_by_city: builder.orders_breakdown(:city),
+      orders_by_line: builder.orders_breakdown(:line),
+      orders_by_line_and_version: builder.orders_breakdown_by_line_and_version,
+      orders_by_color: builder.orders_breakdown(:color),
+      orders_by_bank: builder.orders_breakdown(:bank),
+      orders_by_commercial_action: builder.orders_breakdown(:commercial_actions),
+      orders_by_campaign_origin: builder.orders_breakdown(:campaign_origin),
+      orders_by_soat_insurer: builder.orders_breakdown(:soat_insurer),
+      orders_by_policy_insurer: builder.orders_breakdown(:policy_insurer),
+      orders_by_delivery_duration: builder.orders_breakdown(:delivery_duration),
+      credit_and_trade_in: builder.credit_and_trade_in_stats,
+      advisor_ranking: builder.advisor_ranking,
+      advisor_funnel: builder.advisor_funnel,
+      completeness_by_city: builder.opportunities_completeness_by(:city),
+      completeness_by_opportunity_type: builder.opportunities_completeness_by(:opportunity_type),
+      completeness_by_product_line: builder.opportunities_completeness_by(:product_line),
+      opportunities_by_stage: builder.opportunities_breakdown(:stage),
+      opportunities_by_temperature: builder.opportunities_breakdown(:temperature),
+      opportunities_by_quoting_other_brand: builder.opportunities_breakdown(:quoting_other_brand),
+      opportunities_by_vehicle_use: builder.opportunities_breakdown(:vehicle_use),
+      opportunities_by_who_uses_vehicle: builder.opportunities_breakdown(:who_uses_vehicle),
+      opportunities_by_marital_status: builder.opportunities_breakdown(:marital_status),
+      opportunities_by_occupation: builder.opportunities_breakdown(:occupation),
+      opportunities_by_monthly_income: builder.opportunities_breakdown(:monthly_income),
+      stage_cross_opportunity_type: builder.stage_cross(:opportunity_type),
+      stage_cross_origin: builder.stage_cross(:source),
+      closing_rate_by_city: builder.closing_rate_by_city
+    }
+  end
+
+  private
+
+  def anomalies_json(flags)
+    flags.map do |flag|
+      {
+        id: flag.id, flag_type: flag.flag_type, severity: flag.severity, subject: flag.subject,
+        description: flag.description, status: flag.status, resolution_note: flag.resolution_note,
+        source_table: flag.source_table, source_id: flag.source_id, detected_at: flag.detected_at
+      }
+    end
+  end
+
+  def report_params
+    params.permit(
+      :since, :until, :compare,
+      city: [], advisor: [], line: [], product: [], opportunity_type: [], origin: [], stage: [], temperature: []
+    ).to_h.symbolize_keys
+  end
+end

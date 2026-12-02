@@ -670,5 +670,106 @@
     "AVG_REPLY_TIME": "Avg. Customer Waiting Time",
     "RESOLUTION_COUNT": "Resolution Count",
     "CONVERSATIONS": "No. of conversations"
+  },
+  "MAZDA_REPORT": {
+    "HEADER": "Mazda Completitud",
+    "DESCRIPTION": "Orders, opportunities and lead completeness imported from Salesforce.",
+    "FETCH_ERROR": "Could not load the report.",
+    "EMPTY_STATE": "No data for the selected range/filters.",
+    "NO_DATA": "(no data)",
+    "COUNT_SIGN": "#",
+    "PERCENT_SIGN": "%",
+    "TABS": {
+      "SUMMARY": "Summary",
+      "ORDERS": "Orders",
+      "ADVISORS": "Advisors",
+      "OPPORTUNITIES": "Opportunities & Completeness"
+    },
+    "FILTERS": {
+      "CITY": "City",
+      "ADVISOR": "Advisor",
+      "LINE": "Line",
+      "PRODUCT": "Version",
+      "OPPORTUNITY_TYPE": "Opportunity type",
+      "ORIGIN": "Origin",
+      "STAGE": "Stage",
+      "TEMPERATURE": "Temperature",
+      "COMPARE_NONE": "No comparison",
+      "COMPARE_PREVIOUS": "Previous equivalent period",
+      "COMPARE_YEAR": "Same period, previous year"
+    },
+    "UPLOAD": {
+      "ORDERS": "Upload pedidos.xlsx",
+      "OPPORTUNITIES": "Upload completitud.xlsx",
+      "SUCCESS": "File received, processing in the background.",
+      "ERROR": "Could not upload the file."
+    },
+    "SUMMARY": {
+      "ORDERS": "Orders (range)",
+      "ORDERS_INFO": "Total orders in the selected date range.",
+      "OPPORTUNITIES": "Opportunities (range)",
+      "OPPORTUNITIES_INFO": "Total opportunities in the selected date range.",
+      "OPPORTUNITY_COMPLETENESS": "Opportunity completeness (avg.)",
+      "OPPORTUNITY_COMPLETENESS_INFO": "Average of % Completitud Oportunidad.",
+      "ACCOUNT_COMPLETENESS": "Account completeness (avg.)",
+      "ACCOUNT_COMPLETENESS_INFO": "Average of % Completitud Cuenta.",
+      "TOP_CITIES": "Top cities",
+      "TOP_VERSIONS": "Top versions"
+    },
+    "ANOMALIES": {
+      "TITLE": "Outlier cases",
+      "TYPE": "Case type",
+      "SUBJECT": "Advisor / subject",
+      "DETAIL": "Detail",
+      "STATUS": "Status",
+      "STATUS_PENDING": "Needs review",
+      "STATUS_REVIEWED": "Reviewed",
+      "STATUS_DISMISSED": "Reviewed",
+      "MARK_REVIEWED": "Mark as reviewed",
+      "REVIEW_PROMPT": "Resolution note (why it was marked this way):",
+      "EMPTY": "No outlier cases detected."
+    },
+    "ORDERS": {
+      "BY_CITY": "Share by city / branch",
+      "BY_VERSION": "Best seller — version ranking",
+      "BY_LINE": "Share by line (model)",
+      "BY_COLOR": "Most ordered color",
+      "COLOR": "Color",
+      "CREDIT_TRADE_IN": "Credit and trade-in",
+      "CREDIT_APPROVED": "Orders with approved credit",
+      "TRADE_IN": "Orders with vehicle trade-in",
+      "BY_BANK": "Financing bank",
+      "BANK": "Bank",
+      "COMMERCIAL_ACTIONS": "Commercial actions applied",
+      "CAMPAIGN_ORIGIN": "Campaign origin",
+      "SOAT": "SOAT insurer",
+      "POLICY": "Full coverage policy insurer",
+      "DELIVERY_DURATION": "Recorded delivery duration"
+    },
+    "ADVISORS": {
+      "RANKING": "Sales advisor ranking",
+      "ORDERS_COUNT": "Orders",
+      "TOP_VERSION": "Best seller version",
+      "FUNNEL": "Completeness and closing rate by advisor",
+      "OPPORTUNITIES_COUNT": "Opportunities",
+      "CLOSING_RATE": "Closing rate",
+      "AVG_COMPLETENESS": "Avg. completeness"
+    },
+    "OPPORTUNITIES": {
+      "COMPLETENESS_BY_CITY": "Completeness by city",
+      "COMPLETENESS_BY_TYPE": "Completeness by opportunity type",
+      "COMPLETENESS_BY_LINE": "Completeness by product line",
+      "BY_STAGE": "Opportunities by stage",
+      "BY_TEMPERATURE": "Temperature",
+      "CLOSING_RATE_BY_CITY": "Closing rate by city",
+      "STAGE_CROSS_TYPE": "Stage × Opportunity type",
+      "STAGE_CROSS_ORIGIN": "Stage × Origin",
+      "VEHICLE_USE": "Main vehicle use",
+      "WHO_USES": "Who will use the vehicle?",
+      "MARITAL_STATUS": "Marital status",
+      "OCCUPATION": "Occupation (top)",
+      "MONTHLY_INCOME": "Declared monthly income",
+      "QUOTING_OTHER_BRAND": "Is quoting another brand?"
+    }
   }
 }
