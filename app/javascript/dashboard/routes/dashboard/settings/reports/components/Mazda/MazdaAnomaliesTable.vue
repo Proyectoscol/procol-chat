@@ -20,6 +20,19 @@ const STATUS_LABEL_KEY = {
   reviewed: 'MAZDA_REPORT.ANOMALIES.STATUS_REVIEWED',
   dismissed: 'MAZDA_REPORT.ANOMALIES.STATUS_DISMISSED',
 };
+
+const FLAG_TYPE_LABEL_KEY = {
+  advisor_sin_oportunidades:
+    'MAZDA_REPORT.ANOMALIES.FLAG_TYPE_ADVISOR_SIN_OPORTUNIDADES',
+  ciudad_distinta: 'MAZDA_REPORT.ANOMALIES.FLAG_TYPE_CIUDAD_DISTINTA',
+};
+
+// Reglas nuevas solo agregan un flag_type nuevo (ver SPEC.md): si no hay
+// traducción todavía, se muestra el slug legible en vez de romper la UI.
+const flagTypeLabel = flagType => {
+  const key = FLAG_TYPE_LABEL_KEY[flagType];
+  return key ? t(key) : flagType.replaceAll('_', ' ');
+};
 </script>
 
 <template>
@@ -42,7 +55,9 @@ const STATUS_LABEL_KEY = {
           :key="flag.id"
           class="border-t border-n-weak align-top"
         >
-          <td class="py-1.5 text-n-slate-12">{{ flag.flag_type }}</td>
+          <td class="py-1.5 text-n-slate-12">
+            {{ flagTypeLabel(flag.flag_type) }}
+          </td>
           <td class="py-1.5 text-n-slate-12">{{ flag.subject }}</td>
           <td class="py-1.5 text-n-slate-11">
             {{ flag.description }}

@@ -2,9 +2,13 @@
 # derivadas para el dashboard"). No son tablas nuevas: todo se calcula sobre
 # mazda_orders / mazda_opportunities ya cargadas.
 class Mazda::ReportBuilder
-  ORDER_FILTER_COLUMNS = { city: :city, advisor: :advisor_name, line: :line, product: :product_name }.freeze
+  # advisor filtra por advisor_name_normalized (no advisor_name): pedidos y
+  # oportunidades vienen de dos exports de Salesforce distintos y el mismo
+  # asesor puede tener mayúsculas/tildes/espacios distintos en cada uno
+  # (ver SPEC.md, "Auditoría del cruce pedidos ↔ asesor").
+  ORDER_FILTER_COLUMNS = { city: :city, advisor: :advisor_name_normalized, line: :line, product: :product_name }.freeze
   OPPORTUNITY_FILTER_COLUMNS = {
-    city: :city, advisor: :advisor_name, opportunity_type: :opportunity_type,
+    city: :city, advisor: :advisor_name_normalized, opportunity_type: :opportunity_type,
     origin: :source, stage: :stage, temperature: :temperature
   }.freeze
 
@@ -65,7 +69,7 @@ class Mazda::ReportBuilder
     by_advisor = counts.group_by { |(advisor, _city), _count| advisor }
 
     rows = by_advisor.map do |advisor, advisor_rows|
-      city, = advisor_rows.max_by { |(_advisor, _city), count| count }&.first
+      _, city = advisor_rows.max_by { |(_advisor, _city), count| count }&.first
       order_count = advisor_rows.sum { |_key, count| count }
       top_version = orders.where(advisor_name: advisor).group(:line, :product_name).count.max_by { |_key, count| count }
 
@@ -145,7 +149,7 @@ class Mazda::ReportBuilder
   def filter_options
     {
       city: distinct_values(account.mazda_orders, :city),
-      advisor: distinct_values(account.mazda_orders, :advisor_name),
+      advisor: advisor_filter_options,
       line: distinct_values(account.mazda_orders, :line),
       product: distinct_values(account.mazda_orders, :product_name),
       opportunity_type: distinct_values(account.mazda_opportunities, :opportunity_type),
@@ -227,5 +231,13 @@ class Mazda::ReportBuilder
 
   def distinct_values(relation, column)
     relation.where.not(column => nil).distinct.order(column).pluck(column)
+  end
+
+  # id = advisor_name_normalized (lo que se filtra en el backend), name = un
+  # nombre legible cualquiera de los dos exports para mostrar en el dropdown.
+  def advisor_filter_options
+    pairs = account.mazda_orders.where.not(advisor_name_normalized: nil).pluck(:advisor_name_normalized, :advisor_name) +
+            account.mazda_opportunities.where.not(advisor_name_normalized: nil).pluck(:advisor_name_normalized, :advisor_name)
+    pairs.to_h.sort.map { |normalized, display_name| { id: normalized, name: display_name } }
   end
 end

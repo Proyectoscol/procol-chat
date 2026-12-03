@@ -42,11 +42,20 @@ class Mazda::OrdersImporter < Mazda::XlsxImporter
       trade_in: cell(values, header_index, 'Retoma'),
       delivery_date: parse_date(cell(values, header_index, 'Fecha de entrega')),
       closing_date: parse_date(cell(values, header_index, 'Fecha de cierre')),
-      commercial_actions: cell(values, header_index, 'Acciones comerciales'),
+      commercial_actions: normalize_commercial_action(cell(values, header_index, 'Acciones comerciales')),
       campaign_origin: cell(values, header_index, 'Origen de la campaña'),
       soat_insurer: cell(values, header_index, 'SOAT Aseguradora'),
       policy_insurer: cell(values, header_index, 'Póliza Aseguradora'),
       delivery_duration: cell(values, header_index, 'Duración de la entrega')
     }
+  end
+
+  # "Ninguna"/"NINGUNA"/"ninguno" vienen como variantes del mismo valor en el
+  # export de Salesforce; sin esto, "Acciones comerciales aplicadas" muestra
+  # dos filas separadas para lo que es el mismo "sin acción".
+  def normalize_commercial_action(value)
+    return nil if value.blank?
+
+    value.strip.upcase.sub(/\ANINGUNA\z/, 'NINGUNO')
   end
 end

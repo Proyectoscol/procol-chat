@@ -45,10 +45,16 @@ const selected = ref({
   temperature: [],
 });
 
-const optionsFor = key =>
-  (props.filterOptions[key] || []).map(value => ({ id: value, name: value }));
+// El backend ya devuelve "advisor" como [{ id, name }] (id = nombre
+// normalizado, usado para filtrar); el resto de campos son arreglos planos.
+const optionsFor = key => {
+  const raw = props.filterOptions[key] || [];
+  if (key === 'advisor') return raw;
+  return raw.map(value => ({ id: value, name: value }));
+};
 
-const onDateRangeChange = ({ startDate, endDate, rangeType }) => {
+// DatePicker.vue emite un array [start, end, rangeType], no un objeto.
+const onDateRangeChange = ([startDate, endDate, rangeType]) => {
   customDateRange.value = [startDate, endDate];
   selectedDateRange.value = rangeType || DATE_RANGE_TYPES.CUSTOM_RANGE;
 };
