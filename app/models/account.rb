@@ -79,6 +79,7 @@ class Account < ApplicationRecord
   has_many :mazda_invoices, dependent: :destroy_async
   has_many :mazda_client_logs, dependent: :destroy_async
   has_many :mazda_report_snapshots, dependent: :destroy_async
+  has_many :mazda_app_builds, dependent: :destroy_async
   has_many :mazda_data_quality_flags, dependent: :destroy_async
   has_many :categories, dependent: :destroy_async, class_name: '::Category'
   has_many :contacts, dependent: :destroy_async

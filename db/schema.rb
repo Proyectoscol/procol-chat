@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_030000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_230000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -2045,6 +2045,18 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_030000) do
     t.index ["account_id"], name: "index_macros_on_account_id"
   end
 
+  create_table "mazda_app_builds", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "platform", null: false
+    t.string "version", null: false
+    t.bigint "uploaded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "platform", "created_at"], name: "idx_on_account_id_platform_created_at_0b190b57e2"
+    t.index ["account_id"], name: "index_mazda_app_builds_on_account_id"
+    t.index ["uploaded_by_id"], name: "index_mazda_app_builds_on_uploaded_by_id"
+  end
+
   create_table "mazda_client_logs", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.string "source"
@@ -2779,6 +2791,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_030000) do
   add_foreign_key "import_whatsapp_chat_batches", "inboxes", on_delete: :cascade
   add_foreign_key "import_whatsapp_chat_batches", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "mazda_app_builds", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_app_builds", "users", column: "uploaded_by_id", on_delete: :nullify
   add_foreign_key "mazda_client_logs", "accounts", on_delete: :cascade
   add_foreign_key "mazda_data_quality_flags", "accounts", on_delete: :cascade
   add_foreign_key "mazda_data_quality_flags", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify

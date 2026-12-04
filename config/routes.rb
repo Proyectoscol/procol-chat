@@ -67,6 +67,9 @@ Rails.application.routes.draw do
             resources :import_batches, only: [:index, :create, :show]
             resources :report_snapshots, only: [:create]
             resources :client_logs, only: [:create]
+            resources :app_builds, only: [:create] do
+              get :latest, on: :collection
+            end
             resources :data_quality_flags, only: [:index, :update]
             resource :report, only: [:show], controller: :reports do
               get :drilldown, on: :collection
