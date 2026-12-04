@@ -44,12 +44,15 @@ class MazdaReportSnapshot < ApplicationRecord
   # Snapshot vigente de una métrica: la corrida más reciente que la trae,
   # respetando las mismas dimensiones. No asume que exista una fila por día
   # (una corrida se puede saltar un fin de semana sin romper nada).
+  #
+  # La subconsulta reutiliza `base` (la relación ya recibida, con cualquier
+  # scope previo ya aplicado — ej. account.mazda_report_snapshots) en vez de
+  # una query nueva sin scope. Si no, en una instancia con más de una cuenta
+  # la fila "más reciente" global podría pertenecer a OTRA cuenta, y el
+  # filtro de cuenta de afuera la descartaría devolviendo cero filas en vez
+  # de la fila correcta de esta cuenta.
   scope :latest_per_dimension, lambda { |report_key|
-    where(report_key: report_key)
-      .where(
-        id: select('DISTINCT ON (dimensions, metric) id')
-          .where(report_key: report_key)
-          .order(:dimensions, :metric, run_at: :desc)
-      )
+    base = where(report_key: report_key)
+    base.where(id: base.select('DISTINCT ON (dimensions, metric) id').order(:dimensions, :metric, run_at: :desc))
   }
 end

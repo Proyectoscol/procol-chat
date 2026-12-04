@@ -685,7 +685,21 @@
       "ORDERS": "Pedidos",
       "ADVISORS": "Asesores",
       "ADVISOR_COMPARISON": "Comparativa de asesores",
-      "OPPORTUNITIES": "Oportunidades y Completitud"
+      "OPPORTUNITIES": "Oportunidades y Completitud",
+      "LIVE": "Salesforce en vivo"
+    },
+    "LIVE": {
+      "DESCRIPTION": "Datos de la corrida del {date} — no responden al rango de fechas (Salesforce ya los pre-calculó para ese momento), pero sí a los filtros de Ciudad, Asesor, Línea y Versión.",
+      "MSI_NPS": "MSI y NPS por asesor",
+      "NPS": "NPS",
+      "MSI": "MSI",
+      "SUCURSAL": "Sucursal",
+      "ASESOR": "Asesor",
+      "BACKLOG": "Backlog x línea y sucursal",
+      "LINEA": "Línea",
+      "PEDIDOS_PENDIENTES": "Pedidos pendientes x confirmar (más de 5 días)",
+      "ACUMULADO_OPORTUNIDADES": "Acumulado oportunidades vs 3 meses (día del mes)",
+      "ACUMULADO_FACTURACION": "Acumulado facturación vs 3 meses (día del mes)"
     },
     "FILTERS": {
       "DATE_RANGE": "Rango de fechas",

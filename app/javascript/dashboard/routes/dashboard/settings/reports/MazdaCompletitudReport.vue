@@ -28,6 +28,7 @@ const TABS = [
   t('MAZDA_REPORT.TABS.ADVISORS'),
   t('MAZDA_REPORT.TABS.ADVISOR_COMPARISON'),
   t('MAZDA_REPORT.TABS.OPPORTUNITIES'),
+  t('MAZDA_REPORT.TABS.LIVE'),
 ];
 
 const report = ref(null);
@@ -127,6 +128,14 @@ const onReviewAnomaly = async flag => {
 const fmtPct = value =>
   value === null || value === undefined ? 'N/A' : `${value}%`;
 
+const liveRunAtLabel = computed(() => {
+  if (!report.value?.live_run_at) return '';
+  return new Intl.DateTimeFormat('es-CO', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  }).format(new Date(report.value.live_run_at));
+});
+
 // El backend manda stage_breakdown con las etapas reales presentes en los
 // datos filtrados (no una lista fija) para no asumir qué etapas existen.
 const advisorFunnelStages = computed(() =>
@@ -223,7 +232,13 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     :header-title="t('MAZDA_REPORT.HEADER')"
     :header-description="t('MAZDA_REPORT.DESCRIPTION')"
   >
+    <!-- Oculto a pedido del usuario (2026-12-04): Pedidos, Facturas y
+    Completitud/Oportunidades ya entran por el scraper de escritorio
+    (colautos-mazda-sync), que llama al MISMO endpoint import_batches que
+    este botón — no se toca el backend, solo se oculta la carga manual.
+    No borrar: puede querer reactivarla como respaldo. -->
     <Button
+      v-show="false"
       ghost
       slate
       sm
@@ -233,6 +248,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
       @click="triggerUpload"
     />
     <input
+      v-show="false"
       ref="fileInput"
       type="file"
       accept=".xlsx,.xls"
@@ -243,6 +259,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
 
   <MazdaFilterBar
     :filter-options="report?.filter_options || {}"
+    :hide-date-range="activeTabIndex === 5"
     @change="fetchReport"
   />
 
@@ -985,6 +1002,114 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
         column="quoting_other_brand"
         @drilldown="onDrilldown"
       />
+    </template>
+
+    <!-- SALESFORCE EN VIVO -->
+    <template v-else-if="activeTabIndex === 5">
+      <p class="text-sm text-n-slate-11">
+        {{ t('MAZDA_REPORT.LIVE.DESCRIPTION', { date: liveRunAtLabel }) }}
+      </p>
+      <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
+        <h3 class="text-sm font-medium text-n-slate-12 mb-3">
+          {{ t('MAZDA_REPORT.LIVE.MSI_NPS') }}
+        </h3>
+        <div class="max-h-[480px] overflow-auto">
+          <table class="w-full text-sm">
+            <thead class="sticky top-0 z-10 bg-n-solid-1">
+              <tr class="text-left text-xs uppercase text-n-slate-10">
+                <th class="py-1 px-2">
+                  {{ t('MAZDA_REPORT.LIVE.SUCURSAL') }}
+                </th>
+                <th class="py-1 px-2">{{ t('MAZDA_REPORT.LIVE.ASESOR') }}</th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.NPS') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.MSI') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in report.msi_nps_ranking"
+                :key="`${row.sucursal}-${row.asesor}`"
+                class="border-t border-n-weak"
+              >
+                <td class="py-1.5 px-2 text-n-slate-11">
+                  {{ row.sucursal }}
+                </td>
+                <td class="py-1.5 px-2 text-n-slate-12">{{ row.asesor }}</td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.nps }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.msi }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
+        <h3 class="text-sm font-medium text-n-slate-12 mb-3">
+          {{ t('MAZDA_REPORT.LIVE.BACKLOG') }}
+        </h3>
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-xs uppercase text-n-slate-10">
+              <th class="py-1 px-2">{{ t('MAZDA_REPORT.LIVE.LINEA') }}</th>
+              <th
+                v-for="sucursal in report.backlog_matrix.sucursales"
+                :key="sucursal"
+                class="py-1 px-2 text-right"
+              >
+                {{ sucursal }}
+              </th>
+              <th class="py-1 px-2 text-right">
+                {{ t('MAZDA_REPORT.TOTAL') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in report.backlog_matrix.rows"
+              :key="row.linea"
+              class="border-t border-n-weak"
+            >
+              <td class="py-1.5 px-2 text-n-slate-12">{{ row.linea }}</td>
+              <td
+                v-for="sucursal in report.backlog_matrix.sucursales"
+                :key="sucursal"
+                class="py-1.5 px-2 text-right tabular-nums"
+              >
+                {{ row.values[sucursal] }}
+              </td>
+              <td class="py-1.5 px-2 text-right tabular-nums font-medium">
+                {{ row.total }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.LIVE.PEDIDOS_PENDIENTES')"
+          :key-label="t('MAZDA_REPORT.LIVE.ASESOR')"
+          :rows="report.pedidos_pendientes_ranking"
+        />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.LIVE.ACUMULADO_OPORTUNIDADES')"
+          key-label="Día"
+          :rows="report.acumulado_oportunidades_3_meses"
+        />
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.LIVE.ACUMULADO_FACTURACION')"
+          key-label="Día"
+          :rows="report.acumulado_facturacion_3_meses"
+        />
+      </div>
     </template>
   </div>
 

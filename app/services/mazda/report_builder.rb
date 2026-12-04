@@ -51,6 +51,45 @@ class Mazda::ReportBuilder
     ].freeze
   }.freeze
 
+  # Código SAP -> nombre descriptivo, tomado de "Lista de precios Noviembre
+  # 2026" (fuente: lista oficial de precios de Mazda, columna "VERSION SAP";
+  # precios deliberadamente NO incluidos aquí, solo el código y el nombre).
+  # Usado para traducir el dimensions['version'] crudo que trae
+  # "Pedidos pendientes x confirmar" (ver snapshot_extract.py del lado del
+  # programa de escritorio) a algo legible, y para poder filtrar por Versión.
+  VERSION_SAP_NAMES = {
+    'DNFTLA2' => 'MAZDA 2 HB F/L 1.5 AT TOURING IPM VI',
+    'DNFTLA3' => 'MAZDA 2 HB F/L 1.5 AT GRAND TOURING IPM VI',
+    'DNFTLA4' => 'MAZDA 2 HB F/L 1.5 AT GRAND TOURING LX IPM VI',
+    'DNJMLAA' => 'MAZDA 2 HB 2,0 1.5 AT GRAND TOURING LX IPM VI CARBON',
+    'DNFRLAA' => 'MAZDA 2 SDN F/L 1.5 AT TOURING IPM VI',
+    'DNFRLAB' => 'MAZDA 2 SDN F/L 1.5 AT GRAND TOURING IPM VI',
+    'DNFRLAC' => 'MAZDA 2 SDN F/L 1.5 AT GRAND TOURING LX IPM VI',
+    'BJEPLAA' => 'MAZDA 3 SDN TOURING AT 2,0 HIBRIDO IPM3',
+    'BJERLAA' => 'MAZDA 3 SDN GRAND TOURING 2,0 HIBRIDO IPM3',
+    'BJETLAA' => 'MAZDA 3 SDN GRAND TOURING AT CARBON ED LX 2,5 IPM3',
+    'DNBPLAD' => 'MAZDA CX-30 2.0 4x2 S',
+    'DNBPLAC' => 'MAZDA CX-30 4x2 TOURING AT 2.0 IPM3',
+    'DSVPLAA' => 'MAZDA CX-30 2,0 TOURING MHEV NSR',
+    'DNBSLAD' => 'MAZDA CX-30 2,0 GRAND TOURING MHEV IPM3',
+    'DNBSLAE' => 'MAZDA CX-30 GRAND TOURING LX MHEV AT 2.0L 4X2 IPM3',
+    'DNCALAB' => 'MAZDA CX-30 GRAND TOURING LX CARBON EDITION AT 2.5L AWD',
+    'KGTCLAH' => 'MAZDA CX-5 2.0 TOURING AT 4x2',
+    'KGTMLAA' => 'MAZDA CX-5 2.5 GRAND TOURING AT 4x2',
+    'KNMALAG' => 'MAZDA CX-5 2.5L TOURING MHEV',
+    'KNMBLAA' => 'MAZDA CX-5 2.5L GRAND TOURING MHEV 4x2',
+    'KNMDLA1' => 'MAZDA CX-5 2.5L GRAND TOURING MHEV AWD',
+    'KNMDLA2' => 'MAZDA CX-5 2.5L GRAND TOURING LX MHEV AWD',
+    'VH47LAA' => 'MAZDA CX-50 2.5 TOURING AWD',
+    'VH47LAB' => 'MAZDA CX-50 2.5 GRAND TOURING AWD',
+    'VH48LAA' => 'MAZDA CX-50 2.5 GRAND TOURING SIGNATURE',
+    'KDMKLA4' => 'MAZDA CX-90 GRAND TOURING SIGNATURE MHEV 8 PUESTOS',
+    'KMPDLBC' => 'MAZDA CX-90 GRAND TOURING SIGNATURE MHEV IPM2',
+    'KMGALBH' => 'MAZDA CX-60 GRAND TOURING SIGNATURE MHEV IPM2',
+    'KMFVLAJ' => 'MAZDA CX-60 GRAND TOURING SIGNATURE MHEV ENCHUFABLE',
+    'NH8BLAF' => 'MX-5 2,0 AT IPM8'
+  }.freeze
+
   def initialize(account, params)
     @account = account
     @params = params
@@ -390,6 +429,70 @@ class Mazda::ReportBuilder
     relation.limit(1000).map { |record| record.attributes.slice(*allowed) }
   end
 
+  # --- Informes "en vivo" scrapeados de Salesforce (mazda_report_snapshots) ---
+  #
+  # A diferencia de todo lo demás en esta clase (que filtra por rango de
+  # fechas / asesor / ciudad sobre mazda_orders/opportunities/invoices),
+  # estos 5 leen el snapshot MÁS RECIENTE de cada combinación de
+  # dimensiones (ver MazdaReportSnapshot#latest_per_dimension) — no
+  # aceptan los mismos filtros, porque son totales que Salesforce ya
+  # pre-calculó para el rango completo de la última corrida del programa
+  # de escritorio, no filas individuales que se puedan recortar aquí.
+
+  def msi_nps_ranking
+    rows = account.mazda_report_snapshots.latest_per_dimension('msi_nps')
+                  .select { |r| city_matches?(r.dimensions['sucursal']) && advisor_matches?(r.dimensions['asesor']) }
+    rows.group_by { |r| [r.dimensions['sucursal'], r.dimensions['asesor']] }.map do |(sucursal, asesor), entries|
+      by_metric = entries.index_by(&:metric)
+      { sucursal: sucursal, asesor: asesor, nps: by_metric['nps']&.value&.to_f, msi: by_metric['msi']&.value&.to_f }
+    end.sort_by { |row| -(row[:msi] || 0) }
+  end
+
+  def backlog_matrix
+    rows = account.mazda_report_snapshots.latest_per_dimension('backlog_x_linea_y_sucursal')
+                  .select { |r| city_matches?(r.dimensions['sucursal']) && line_matches?(r.dimensions['linea']) }
+    sucursales = rows.filter_map { |r| r.dimensions['sucursal'] }.uniq.sort
+    by_linea = rows.group_by { |r| r.dimensions['linea'] }
+
+    matrix_rows = by_linea.keys.compact.sort.map do |linea|
+      values = sucursales.index_with { |suc| by_linea[linea].find { |r| r.dimensions['sucursal'] == suc }&.value.to_f }
+      { linea: linea, values: values, total: values.values.sum }
+    end
+    { sucursales: sucursales, rows: matrix_rows.sort_by { |row| -row[:total] } }
+  end
+
+  # "version" en el snapshot es un código SAP interno (ej. "KNMDLA2"), no el
+  # nombre descriptivo que usa el filtro de Versión — se traduce con
+  # VERSION_SAP_NAMES (tomada de la lista de precios oficial de Mazda) antes
+  # de mostrar y de comparar contra el filtro.
+  def pedidos_pendientes_ranking
+    rows = account.mazda_report_snapshots.latest_per_dimension('pedidos_pendientes_confirmar')
+                  .select { |r| advisor_matches?(r.dimensions['asesor']) && version_matches?(r.dimensions['version']) }
+    total = rows.sum { |r| r.value.to_f }
+    rows.map do |r|
+      version_label = VERSION_SAP_NAMES[r.dimensions['version']] || r.dimensions['version']
+      { key: "#{r.dimensions['asesor']} - #{version_label}", count: r.value.to_f, pct: pct(r.value.to_f, total) }
+    end.sort_by { |row| -row[:count] }
+  end
+
+  def acumulado_oportunidades_3_meses
+    snapshot_dia_series('acumulado_oportunidades_3_meses')
+  end
+
+  def acumulado_facturacion_3_meses
+    snapshot_dia_series('acumulado_facturacion_3_meses')
+  end
+
+  # Fecha/hora real de la última corrida del programa de escritorio — para
+  # que la pestaña "Salesforce en vivo" avise claramente de cuándo son
+  # estos datos, ya que no responden al rango de fechas elegido arriba.
+  def live_run_at
+    account.mazda_report_snapshots
+           .where(report_key: %w[msi_nps backlog_x_linea_y_sucursal pedidos_pendientes_confirmar
+                                  acumulado_oportunidades_3_meses acumulado_facturacion_3_meses])
+           .maximum(:run_at)
+  end
+
   def filter_options
     {
       city: distinct_values(account.mazda_orders, :city),
@@ -539,6 +642,66 @@ class Mazda::ReportBuilder
     return relation if range.end == Float::INFINITY
 
     relation.where('NULLIF(monthly_income, \'\')::bigint < ?', range.end)
+  end
+
+  # --- Match de filtros contra dimensiones del snapshot (texto, no FK) ---
+  #
+  # Los snapshots guardan el nombre/código tal cual lo trae Salesforce, no
+  # la clave normalizada que usan los filtros de mazda_orders/opportunities
+  # — cada helper hace la traducción mínima necesaria para ese caso
+  # específico (ver validación real hecha antes de construir esto: línea
+  # coincide 100% exacto, ciudad y asesor necesitan normalizar, versión
+  # necesita el diccionario VERSION_SAP_NAMES).
+
+  # "sucursal" viene como "Colautos (Armenia)"; el filtro usa solo "Armenia".
+  def city_matches?(sucursal)
+    values = Array(params[:city]).reject(&:blank?)
+    return true if values.blank? || sucursal.blank?
+
+    values.any? { |city| sucursal.include?(city) }
+  end
+
+  # El filtro de asesor manda advisor_name_normalized (clave), el snapshot
+  # trae el nombre tal cual — se normaliza con la MISMA función que ya usa
+  # el resto de la app (ver MazdaAdvisorNameNormalizable) antes de comparar.
+  def advisor_matches?(asesor)
+    values = Array(params[:advisor]).reject(&:blank?)
+    return true if values.blank? || asesor.blank?
+
+    values.include?(MazdaOrder.normalize_advisor_name_value(asesor))
+  end
+
+  def line_matches?(linea)
+    values = Array(params[:line]).reject(&:blank?)
+    return true if values.blank? || linea.blank?
+
+    values.include?(linea)
+  end
+
+  # El filtro manda el nombre descriptivo completo (product_name); el
+  # snapshot trae el código SAP crudo — se traduce con VERSION_SAP_NAMES y
+  # se compara de forma tolerante a puntuación/espacios (la lista de
+  # precios y los exports de Salesforce no siempre escriben el nombre
+  # idéntico, ej. "2.5L" vs "2.5").
+  def version_matches?(version_code)
+    values = Array(params[:product]).reject(&:blank?)
+    return true if values.blank? || version_code.blank?
+
+    descriptive = VERSION_SAP_NAMES[version_code] || version_code
+    values.any? { |value| normalize_for_loose_compare(value) == normalize_for_loose_compare(descriptive) }
+  end
+
+  def normalize_for_loose_compare(text)
+    text.to_s.upcase.gsub(/[^A-Z0-9]+/, ' ').squeeze(' ').strip
+  end
+
+  # {key, count, pct} por día del mes — misma forma que group_count, para
+  # poder reusar MazdaBreakdownTable en el frontend sin un componente nuevo.
+  def snapshot_dia_series(report_key)
+    rows = account.mazda_report_snapshots.latest_per_dimension(report_key)
+    total = rows.sum { |r| r.value.to_f }
+    rows.map { |r| { key: r.dimensions['dia'], count: r.value.to_f, pct: pct(r.value.to_f, total) } }
+        .sort_by { |row| row[:key].to_i }
   end
 
   def ordered_lines(orders)

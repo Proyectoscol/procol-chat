@@ -43,7 +43,13 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       opportunities_by_monthly_income: builder.opportunities_by_monthly_income_range,
       stage_cross_opportunity_type: builder.stage_cross(:opportunity_type),
       stage_cross_origin: builder.stage_cross(:source),
-      closing_rate_by_city: builder.closing_rate_by_city
+      closing_rate_by_city: builder.closing_rate_by_city,
+      msi_nps_ranking: builder.msi_nps_ranking,
+      backlog_matrix: builder.backlog_matrix,
+      pedidos_pendientes_ranking: builder.pedidos_pendientes_ranking,
+      acumulado_oportunidades_3_meses: builder.acumulado_oportunidades_3_meses,
+      acumulado_facturacion_3_meses: builder.acumulado_facturacion_3_meses,
+      live_run_at: builder.live_run_at
     }
   end
 

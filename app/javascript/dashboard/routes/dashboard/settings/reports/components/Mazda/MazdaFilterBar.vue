@@ -11,6 +11,10 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 
 const props = defineProps({
   filterOptions: { type: Object, default: () => ({}) },
+  // "Salesforce en vivo" no se puede filtrar por rango de fechas: son
+  // totales ya precalculados por Salesforce al momento de la corrida, no
+  // filas que se puedan re-cortar a un sub-rango después (ver MAZDA_REPORT.LIVE.DATE_NOTE).
+  hideDateRange: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['change']);
@@ -135,26 +139,28 @@ const clearAllFilters = () => {
 <template>
   <div class="flex flex-col gap-3 mb-4">
     <div class="flex flex-wrap items-center gap-2">
-      <div class="flex items-center gap-1">
-        <span class="text-xs text-n-slate-10">
-          {{ t('MAZDA_REPORT.FILTERS.DATE_RANGE') }}
-        </span>
-        <WootDatePicker
-          v-model:date-range="customDateRange"
-          v-model:range-type="selectedDateRange"
-          @date-range-changed="onDateRangeChange"
-        />
-      </div>
-      <div class="flex items-center gap-1">
-        <span class="text-xs text-n-slate-10">
-          {{ t('MAZDA_REPORT.FILTERS.COMPARE') }}
-        </span>
-        <SingleSelect
-          v-model="selectedCompare"
-          :options="COMPARE_OPTIONS"
-          disable-search
-        />
-      </div>
+      <template v-if="!hideDateRange">
+        <div class="flex items-center gap-1">
+          <span class="text-xs text-n-slate-10">
+            {{ t('MAZDA_REPORT.FILTERS.DATE_RANGE') }}
+          </span>
+          <WootDatePicker
+            v-model:date-range="customDateRange"
+            v-model:range-type="selectedDateRange"
+            @date-range-changed="onDateRangeChange"
+          />
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-xs text-n-slate-10">
+            {{ t('MAZDA_REPORT.FILTERS.COMPARE') }}
+          </span>
+          <SingleSelect
+            v-model="selectedCompare"
+            :options="COMPARE_OPTIONS"
+            disable-search
+          />
+        </div>
+      </template>
       <div
         v-for="field in FILTER_FIELDS"
         :key="field.key"
