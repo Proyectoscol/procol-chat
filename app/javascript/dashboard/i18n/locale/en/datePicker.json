@@ -9,6 +9,7 @@
       "START": "Start Date",
       "END": "End Date"
     },
+    "SELECT_RANGE": "Select a date range",
     "DATE_RANGE_OPTIONS": {
       "TITLE": "DATE RANGE",
       "LAST_7_DAYS": "Last 7 days",
@@ -18,6 +19,8 @@
       "LAST_YEAR": "Last year",
       "THIS_WEEK": "This week",
       "MONTH_TO_DATE": "This month",
+      "LAST_MONTH": "Last month",
+      "THIS_YEAR": "This year",
       "CUSTOM_RANGE": "Custom date range"
     }
   }

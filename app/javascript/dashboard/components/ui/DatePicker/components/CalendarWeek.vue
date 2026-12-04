@@ -1,4 +1,5 @@
 <script setup>
+import { useI18n } from 'vue-i18n';
 import {
   monthName,
   yearName,
@@ -37,6 +38,8 @@ const emit = defineEmits([
   'next',
   'setView',
 ]);
+
+const { locale } = useI18n();
 
 const { START_CALENDAR } = CALENDAR_TYPES;
 const { MONTH } = CALENDAR_PERIODS;
@@ -128,7 +131,8 @@ const dayClasses = day => ({
       :calendar-type="calendarType"
       :first-button-label="
         monthName(
-          calendarType === START_CALENDAR ? startCurrentDate : endCurrentDate
+          calendarType === START_CALENDAR ? startCurrentDate : endCurrentDate,
+          locale
         )
       "
       :button-label="

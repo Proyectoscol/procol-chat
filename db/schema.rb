@@ -10,8 +10,9 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_04_030000) do
   # These extensions should be enabled to support this database
+  enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
   enable_extension "pgcrypto"
@@ -52,10 +53,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.boolean "auto_offline", default: true, null: false
     t.bigint "custom_role_id"
     t.bigint "agent_capacity_policy_id"
+    t.integer "restricted_inbox_ids", default: [], null: false, array: true
     t.index ["account_id", "user_id"], name: "uniq_user_id_per_account_id", unique: true
     t.index ["account_id"], name: "index_account_users_on_account_id"
     t.index ["agent_capacity_policy_id"], name: "index_account_users_on_agent_capacity_policy_id"
     t.index ["custom_role_id"], name: "index_account_users_on_custom_role_id"
+    t.index ["restricted_inbox_ids"], name: "index_account_users_on_restricted_inbox_ids", using: :gin
     t.index ["user_id"], name: "index_account_users_on_user_id"
   end
 
@@ -280,6 +283,104 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.index ["message_id"], name: "index_attachments_on_message_id"
   end
 
+  create_table "auditoria_advisor_daily_summaries", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.date "summary_date", null: false
+    t.integer "conversations_count", default: 0, null: false
+    t.jsonb "category_counts", default: {}, null: false
+    t.jsonb "results", default: {}, null: false
+    t.datetime "generated_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "feedback_tags_negative", default: [], null: false, array: true
+    t.string "feedback_tags_positive", default: [], null: false, array: true
+    t.jsonb "feedback_tags_negative_detail", default: [], null: false
+    t.index ["account_id", "user_id", "summary_date"], name: "idx_auditoria_advisor_summary_unique", unique: true
+    t.index ["account_id"], name: "index_auditoria_advisor_daily_summaries_on_account_id"
+    t.index ["feedback_tags_negative"], name: "idx_on_feedback_tags_negative_6716c21a14", using: :gin
+    t.index ["feedback_tags_positive"], name: "idx_auditoria_advisor_daily_summaries_on_feedback_tags_pos", using: :gin
+    t.index ["user_id"], name: "index_auditoria_advisor_daily_summaries_on_user_id"
+  end
+
+  create_table "auditoria_ai_field_configs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.integer "field_order", null: false
+    t.string "title", null: false
+    t.text "subtitle"
+    t.boolean "is_active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "field_order"], name: "index_auditoria_ai_field_configs_on_account_and_order", unique: true
+    t.index ["account_id"], name: "index_auditoria_ai_field_configs_on_account_id"
+  end
+
+  create_table "auditoria_ai_usage_logs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id"
+    t.bigint "message_id"
+    t.integer "feature", null: false
+    t.string "model", null: false
+    t.integer "prompt_tokens"
+    t.integer "completion_tokens"
+    t.integer "total_tokens"
+    t.decimal "cost_usd", precision: 10, scale: 6
+    t.integer "triggered_by", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "feature", "created_at"], name: "index_auditoria_ai_usage_logs_on_account_feature_created"
+    t.index ["account_id"], name: "index_auditoria_ai_usage_logs_on_account_id"
+    t.index ["conversation_id"], name: "index_auditoria_ai_usage_logs_on_conversation_id"
+    t.index ["message_id"], name: "index_auditoria_ai_usage_logs_on_message_id"
+  end
+
+  create_table "auditoria_categories", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "title", null: false
+    t.integer "match_type", default: 0, null: false
+    t.boolean "is_active", default: true, null: false
+    t.text "search_terms"
+    t.text "instructions"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "parent_id"
+    t.integer "inbox_ids", default: [], null: false, array: true
+    t.index ["account_id", "title"], name: "index_auditoria_categories_on_account_and_title", unique: true
+    t.index ["account_id"], name: "index_auditoria_categories_on_account_id"
+    t.index ["inbox_ids"], name: "index_auditoria_categories_on_inbox_ids", using: :gin
+    t.index ["parent_id"], name: "index_auditoria_categories_on_parent_id"
+  end
+
+  create_table "auditoria_category_mentions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "category_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "message_id"
+    t.date "occurred_on", null: false
+    t.datetime "created_at", null: false
+    t.string "reason"
+    t.index ["account_id", "category_id", "occurred_on"], name: "index_auditoria_mentions_on_account_category_day"
+    t.index ["account_id"], name: "index_auditoria_category_mentions_on_account_id"
+    t.index ["category_id"], name: "index_auditoria_category_mentions_on_category_id"
+    t.index ["conversation_id", "category_id", "occurred_on"], name: "index_auditoria_mentions_on_conv_category_day", unique: true, where: "(message_id IS NULL)"
+    t.index ["conversation_id"], name: "index_auditoria_category_mentions_on_conversation_id"
+    t.index ["message_id", "category_id"], name: "index_auditoria_mentions_on_message_and_category", unique: true, where: "(message_id IS NOT NULL)"
+    t.index ["message_id"], name: "index_auditoria_category_mentions_on_message_id"
+  end
+
+  create_table "auditoria_conversation_analyses", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.jsonb "results", default: {}, null: false
+    t.datetime "analyzed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "sentiment"
+    t.text "sentiment_reason"
+    t.index ["account_id"], name: "index_auditoria_conversation_analyses_on_account_id"
+    t.index ["conversation_id"], name: "index_auditoria_conversation_analyses_on_conversation_id", unique: true
+    t.index ["sentiment"], name: "index_auditoria_conversation_analyses_on_sentiment"
+  end
+
   create_table "audits", force: :cascade do |t|
     t.bigint "auditable_id"
     t.string "auditable_type"
@@ -334,6 +435,366 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.boolean "active", default: true, null: false
     t.integer "execution_delay"
     t.index ["account_id"], name: "index_automation_rules_on_account_id"
+  end
+
+  create_table "calendario_account_data_exports", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "created_by_id"
+    t.integer "status", default: 0, null: false
+    t.text "error_message"
+    t.jsonb "manifest", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_account_data_exports_on_account_id"
+    t.index ["created_by_id"], name: "index_calendario_account_data_exports_on_created_by_id"
+  end
+
+  create_table "calendario_account_data_imports", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "created_by_id"
+    t.bigint "inbox_id"
+    t.integer "status", default: 0, null: false
+    t.text "error_message"
+    t.jsonb "stats", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_account_data_imports_on_account_id"
+    t.index ["created_by_id"], name: "index_calendario_account_data_imports_on_created_by_id"
+    t.index ["inbox_id"], name: "index_calendario_account_data_imports_on_inbox_id"
+  end
+
+  create_table "calendario_appointment_audit_logs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "appointment_id", null: false
+    t.bigint "user_id"
+    t.integer "event_type", null: false
+    t.datetime "from_starts_at"
+    t.datetime "to_starts_at"
+    t.integer "from_status"
+    t.integer "to_status"
+    t.datetime "created_at", null: false
+    t.index ["account_id"], name: "index_calendario_appointment_audit_logs_on_account_id"
+    t.index ["appointment_id", "event_type"], name: "index_calendario_audit_logs_on_appointment_and_event"
+    t.index ["appointment_id"], name: "index_calendario_appointment_audit_logs_on_appointment_id"
+    t.index ["user_id"], name: "index_calendario_appointment_audit_logs_on_user_id"
+  end
+
+  create_table "calendario_appointment_event_triggers", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "trigger_kind", null: false
+    t.string "target_status"
+    t.integer "offset_minutes"
+    t.boolean "active", default: true, null: false
+    t.jsonb "template_params", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "test_mode", default: false, null: false
+    t.bigint "service_ids", default: [], null: false, array: true
+    t.string "payer_kinds", default: [], null: false, array: true
+    t.string "message_template_key"
+    t.index ["account_id", "trigger_kind"], name: "index_calendario_triggers_on_account_and_kind"
+    t.index ["account_id"], name: "index_calendario_appointment_event_triggers_on_account_id"
+    t.index ["inbox_id"], name: "index_calendario_appointment_event_triggers_on_inbox_id"
+    t.index ["service_ids"], name: "index_calendario_appointment_event_triggers_on_service_ids", using: :gin
+  end
+
+  create_table "calendario_appointment_trigger_firings", force: :cascade do |t|
+    t.bigint "trigger_id", null: false
+    t.bigint "appointment_id", null: false
+    t.datetime "fired_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "occurrence_token", default: "", null: false
+    t.index ["appointment_id"], name: "index_calendario_appointment_trigger_firings_on_appointment_id"
+    t.index ["trigger_id", "appointment_id", "occurrence_token"], name: "index_calendario_trigger_firings_on_trigger_appt_occurrence", unique: true
+    t.index ["trigger_id"], name: "index_calendario_appointment_trigger_firings_on_trigger_id"
+  end
+
+  create_table "calendario_appointments", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "professional_id", null: false
+    t.bigint "service_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "conversation_id"
+    t.bigint "created_by_id"
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.integer "status", default: 0, null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "reschedules_count", default: 0, null: false
+    t.integer "amount_to_collect"
+    t.bigint "payer_id"
+    t.bigint "patient_id"
+    t.index ["account_id", "starts_at"], name: "index_calendario_appointments_on_account_id_and_starts_at"
+    t.index ["account_id"], name: "index_calendario_appointments_on_account_id"
+    t.index ["contact_id"], name: "index_calendario_appointments_on_contact_id"
+    t.index ["conversation_id"], name: "index_calendario_appointments_on_conversation_id"
+    t.index ["created_by_id"], name: "index_calendario_appointments_on_created_by_id"
+    t.index ["patient_id"], name: "index_calendario_appointments_on_patient_id"
+    t.index ["payer_id"], name: "index_calendario_appointments_on_payer_id"
+    t.index ["professional_id"], name: "index_calendario_appointments_on_professional_id"
+    t.index ["service_id"], name: "index_calendario_appointments_on_service_id"
+  end
+
+  create_table "calendario_bot_sessions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "welcome_bot_flow_id", null: false
+    t.integer "current_step", default: 0, null: false
+    t.jsonb "answers", default: {}, null: false
+    t.integer "reminder_count", default: 0, null: false
+    t.datetime "last_prompted_at"
+    t.string "status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "source_message_sid"
+    t.bigint "patient_id"
+    t.string "resolution_phase"
+    t.index ["account_id"], name: "index_calendario_bot_sessions_on_account_id"
+    t.index ["conversation_id"], name: "index_calendario_bot_sessions_on_conversation_id"
+    t.index ["conversation_id"], name: "index_one_active_bot_session_per_conversation", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["patient_id"], name: "index_calendario_bot_sessions_on_patient_id"
+    t.index ["welcome_bot_flow_id"], name: "index_calendario_bot_sessions_on_welcome_bot_flow_id"
+  end
+
+  create_table "calendario_contact_patient_authorizations", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "patient_id", null: false
+    t.boolean "is_primary", default: false, null: false
+    t.string "authorized_via", default: "self", null: false
+    t.datetime "authorized_at", null: false
+    t.datetime "last_used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_contact_patient_authorizations_on_account_id"
+    t.index ["contact_id", "patient_id"], name: "index_calendario_cpa_on_contact_and_patient", unique: true
+    t.index ["contact_id"], name: "index_calendario_contact_patient_authorizations_on_contact_id"
+    t.index ["patient_id"], name: "index_calendario_contact_patient_authorizations_on_patient_id"
+    t.index ["patient_id"], name: "index_calendario_cpa_on_primary_per_patient", unique: true, where: "is_primary"
+  end
+
+  create_table "calendario_contact_session_credits", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "granted_by_appointment_id", null: false
+    t.bigint "consumed_by_appointment_id"
+    t.datetime "consumed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "patient_id"
+    t.index ["account_id"], name: "index_calendario_contact_session_credits_on_account_id"
+    t.index ["consumed_by_appointment_id"], name: "idx_on_consumed_by_appointment_id_bcc8214905"
+    t.index ["contact_id", "consumed_at"], name: "index_calendario_session_credits_on_contact_and_consumed"
+    t.index ["contact_id"], name: "index_calendario_contact_session_credits_on_contact_id"
+    t.index ["granted_by_appointment_id"], name: "idx_on_granted_by_appointment_id_78ca1bf0dc"
+    t.index ["patient_id"], name: "index_calendario_contact_session_credits_on_patient_id"
+  end
+
+  create_table "calendario_message_templates", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "key", null: false
+    t.string "label", null: false
+    t.integer "version", default: 1, null: false
+    t.text "body", null: false
+    t.jsonb "quick_replies", default: [], null: false
+    t.string "status", default: "draft", null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "key", "version"], name: "index_calendario_message_templates_on_account_key_version", unique: true
+    t.index ["account_id", "key"], name: "index_one_active_message_template_per_key", unique: true, where: "((status)::text = 'active'::text)"
+    t.index ["account_id"], name: "index_calendario_message_templates_on_account_id"
+  end
+
+  create_table "calendario_open_days", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "professional_id", null: false
+    t.bigint "opened_by_id"
+    t.date "date", null: false
+    t.integer "time_window", default: 0, null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.time "start_time"
+    t.bigint "service_ids", default: [], null: false, array: true
+    t.string "payer_kinds", default: [], null: false, array: true
+    t.index ["account_id"], name: "index_calendario_open_days_on_account_id"
+    t.index ["opened_by_id"], name: "index_calendario_open_days_on_opened_by_id"
+    t.index ["professional_id", "date", "time_window"], name: "index_calendario_open_days_on_professional_date_window"
+    t.index ["professional_id"], name: "index_calendario_open_days_on_professional_id"
+    t.index ["service_ids"], name: "index_calendario_open_days_on_service_ids", using: :gin
+  end
+
+  create_table "calendario_patients", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "name", null: false
+    t.integer "document_type"
+    t.string "document_number"
+    t.bigint "eps_affiliation_payer_id"
+    t.date "date_of_birth"
+    t.string "address"
+    t.string "city"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "document_type", "document_number"], name: "index_calendario_patients_on_account_document", unique: true, where: "(document_number IS NOT NULL)"
+    t.index ["account_id"], name: "index_calendario_patients_on_account_id"
+    t.index ["eps_affiliation_payer_id"], name: "index_calendario_patients_on_eps_affiliation_payer_id"
+  end
+
+  create_table "calendario_payers", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "name", null: false
+    t.integer "kind", default: 0, null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "name"], name: "index_calendario_payers_on_account_and_name", unique: true
+    t.index ["account_id"], name: "index_calendario_payers_on_account_id"
+  end
+
+  create_table "calendario_professional_availabilities", force: :cascade do |t|
+    t.bigint "professional_id", null: false
+    t.integer "weekdays", default: [1, 2, 3, 4, 5], null: false, array: true
+    t.time "start_time", null: false
+    t.time "end_time", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["professional_id"], name: "idx_on_professional_id_d68050c101"
+  end
+
+  create_table "calendario_professionals", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id"
+    t.string "name", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "specialty_id"
+    t.index ["account_id", "user_id"], name: "index_calendario_professionals_on_account_and_user", unique: true
+    t.index ["account_id"], name: "index_calendario_professionals_on_account_id"
+    t.index ["specialty_id"], name: "index_calendario_professionals_on_specialty_id"
+    t.index ["user_id"], name: "index_calendario_professionals_on_user_id"
+  end
+
+  create_table "calendario_service_prices", force: :cascade do |t|
+    t.bigint "service_id", null: false
+    t.bigint "payer_id"
+    t.integer "price", null: false
+    t.integer "copago"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["payer_id"], name: "index_calendario_service_prices_on_payer_id"
+    t.index ["service_id", "payer_id"], name: "index_calendario_service_prices_on_service_and_payer", unique: true
+    t.index ["service_id"], name: "index_calendario_service_prices_on_service_default", unique: true, where: "(payer_id IS NULL)"
+    t.index ["service_id"], name: "index_calendario_service_prices_on_service_id"
+  end
+
+  create_table "calendario_service_professionals", force: :cascade do |t|
+    t.bigint "service_id", null: false
+    t.bigint "professional_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "eps_duration_minutes"
+    t.integer "private_duration_minutes"
+    t.index ["professional_id"], name: "index_calendario_service_professionals_on_professional_id"
+    t.index ["service_id", "professional_id"], name: "index_calendario_svc_profs_on_service_and_professional", unique: true
+    t.index ["service_id"], name: "index_calendario_service_professionals_on_service_id"
+  end
+
+  create_table "calendario_services", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "name", null: false
+    t.integer "duration_minutes", null: false
+    t.string "color"
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "kind", default: 0, null: false
+    t.integer "included_sessions", default: 0, null: false
+    t.integer "base_price"
+    t.index ["account_id", "name"], name: "index_calendario_services_on_account_and_name", unique: true
+    t.index ["account_id"], name: "index_calendario_services_on_account_id"
+  end
+
+  create_table "calendario_specialties", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "name", null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "name"], name: "index_calendario_specialties_on_account_and_name", unique: true
+    t.index ["account_id"], name: "index_calendario_specialties_on_account_id"
+  end
+
+  create_table "calendario_waitlist_entries", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id", null: false
+    t.bigint "professional_id"
+    t.bigint "service_id", null: false
+    t.bigint "fulfilled_by_appointment_id"
+    t.integer "status", default: 0, null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "origin", default: 0, null: false
+    t.bigint "specialty_id"
+    t.bigint "patient_id"
+    t.index ["account_id"], name: "index_calendario_waitlist_entries_on_account_id"
+    t.index ["contact_id"], name: "index_calendario_waitlist_entries_on_contact_id"
+    t.index ["fulfilled_by_appointment_id"], name: "idx_on_fulfilled_by_appointment_id_b9a15a3357"
+    t.index ["patient_id"], name: "index_calendario_waitlist_entries_on_patient_id"
+    t.index ["professional_id", "status"], name: "index_calendario_waitlist_entries_on_professional_status"
+    t.index ["professional_id"], name: "index_calendario_waitlist_entries_on_professional_id"
+    t.index ["service_id"], name: "index_calendario_waitlist_entries_on_service_id"
+    t.index ["specialty_id", "status"], name: "index_calendario_waitlist_entries_on_specialty_status"
+    t.index ["specialty_id"], name: "index_calendario_waitlist_entries_on_specialty_id"
+  end
+
+  create_table "calendario_waitlist_notes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_waitlist_notes_on_account_id"
+  end
+
+  create_table "calendario_welcome_bot_flows", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "name", null: false
+    t.string "match_type", default: "default", null: false
+    t.string "match_value"
+    t.integer "priority", default: 0, null: false
+    t.jsonb "steps", default: [], null: false
+    t.boolean "active", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "escalation_message"
+    t.jsonb "reminder_schedule", default: [], null: false
+    t.boolean "requires_patient_resolution", default: false, null: false
+    t.index ["account_id"], name: "index_calendario_welcome_bot_flows_on_account_id"
+    t.index ["inbox_id", "match_type"], name: "index_one_active_default_flow_per_inbox", unique: true, where: "(((match_type)::text = 'default'::text) AND (active = true))"
+    t.index ["inbox_id"], name: "index_calendario_welcome_bot_flows_on_inbox_id"
+  end
+
+  create_table "calendario_working_day_overrides", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.date "date", null: false
+    t.boolean "open", default: true, null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_calendario_working_day_overrides_on_account_id"
+    t.index ["inbox_id", "date"], name: "index_calendario_working_day_overrides_on_inbox_id_and_date", unique: true
+    t.index ["inbox_id"], name: "index_calendario_working_day_overrides_on_inbox_id"
   end
 
   create_table "calls", force: :cascade do |t|
@@ -566,6 +1027,316 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.index ["assistant_id", "enabled"], name: "index_captain_scenarios_on_assistant_id_and_enabled"
     t.index ["assistant_id"], name: "index_captain_scenarios_on_assistant_id"
     t.index ["enabled"], name: "index_captain_scenarios_on_enabled"
+  end
+
+  create_table "cartera_alertas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "tipo", null: false
+    t.bigint "cliente_id"
+    t.bigint "factura_id"
+    t.decimal "valor_en_riesgo", precision: 18, scale: 2
+    t.datetime "fecha_limite"
+    t.text "mensaje", null: false
+    t.boolean "leida", default: false, null: false
+    t.boolean "util"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "tipo", "factura_id"], name: "index_cartera_alertas_on_account_id_and_tipo_and_factura_id", unique: true
+    t.index ["account_id"], name: "index_cartera_alertas_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_alertas_on_cliente_id"
+    t.index ["factura_id"], name: "index_cartera_alertas_on_factura_id"
+  end
+
+  create_table "cartera_aplicaciones_pago", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "pago_id", null: false
+    t.bigint "factura_id", null: false
+    t.decimal "valor_aplicado", precision: 18, scale: 2, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_cartera_aplicaciones_pago_on_account_id"
+    t.index ["factura_id"], name: "index_cartera_aplicaciones_pago_on_factura_id"
+    t.index ["pago_id"], name: "index_cartera_aplicaciones_pago_on_pago_id"
+  end
+
+  create_table "cartera_campana_reglas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "campana_id", null: false
+    t.integer "orden", null: false
+    t.string "accion", default: "enviar", null: false
+    t.jsonb "condiciones", default: {}, null: false
+    t.string "plantilla_whatsapp_content_sid"
+    t.bigint "plantilla_email_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_cartera_campana_reglas_on_account_id"
+    t.index ["campana_id", "orden"], name: "index_cartera_campana_reglas_on_campana_id_and_orden", unique: true
+    t.index ["campana_id"], name: "index_cartera_campana_reglas_on_campana_id"
+    t.index ["plantilla_email_id"], name: "index_cartera_campana_reglas_on_plantilla_email_id"
+  end
+
+  create_table "cartera_campanas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "nombre", null: false
+    t.string "estado", default: "borrador", null: false
+    t.bigint "inbox_whatsapp_id"
+    t.bigint "inbox_email_id"
+    t.bigint "captain_assistant_id"
+    t.integer "dias_envio", default: [], null: false, array: true
+    t.string "autorizacion_fuente"
+    t.text "autorizacion_detalle"
+    t.bigint "autorizacion_confirmada_por_user_id"
+    t.datetime "autorizacion_confirmada_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "activada_en"
+    t.jsonb "horas_envio", default: {}, null: false
+    t.index ["account_id"], name: "idx_cartera_campanas_una_activa_por_cuenta", unique: true, where: "((estado)::text = 'activa'::text)"
+    t.index ["account_id"], name: "index_cartera_campanas_on_account_id"
+    t.index ["captain_assistant_id"], name: "index_cartera_campanas_on_captain_assistant_id"
+    t.index ["inbox_email_id"], name: "index_cartera_campanas_on_inbox_email_id"
+    t.index ["inbox_whatsapp_id"], name: "index_cartera_campanas_on_inbox_whatsapp_id"
+  end
+
+  create_table "cartera_canales_bloqueados", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cliente_id", null: false
+    t.string "canal", null: false
+    t.string "razon", null: false
+    t.string "codigo_error"
+    t.text "detalle"
+    t.datetime "bloqueado_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "cliente_id", "canal"], name: "idx_on_account_id_cliente_id_canal_356d270b46", unique: true
+    t.index ["account_id"], name: "index_cartera_canales_bloqueados_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_canales_bloqueados_on_cliente_id"
+  end
+
+  create_table "cartera_casos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cliente_id", null: false
+    t.string "estado", default: "abierto", null: false
+    t.jsonb "factores_score"
+    t.string "nivel_escalamiento", default: "persuasivo", null: false
+    t.boolean "no_cobrar", default: false, null: false
+    t.string "razon_no_cobrar"
+    t.boolean "revisado", default: false, null: false
+    t.boolean "descartado", default: false, null: false
+    t.decimal "saldo_abierto", precision: 18, scale: 2
+    t.integer "puntaje_riesgo"
+    t.integer "score_credito"
+    t.decimal "total_facturado_historico", precision: 18, scale: 2
+    t.integer "facturas_abiertas_cantidad"
+    t.datetime "fecha_primera_factura"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "tramo"
+    t.integer "dias_vencido_max"
+    t.datetime "excluido_hasta"
+    t.string "excluido_motivo"
+    t.bigint "excluido_por_user_id"
+    t.index ["account_id", "cliente_id"], name: "index_cartera_casos_on_account_id_and_cliente_id", unique: true
+    t.index ["account_id"], name: "index_cartera_casos_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_casos_on_cliente_id"
+    t.index ["excluido_por_user_id"], name: "index_cartera_casos_on_excluido_por_user_id"
+    t.index ["puntaje_riesgo"], name: "index_cartera_casos_on_puntaje_riesgo"
+    t.index ["saldo_abierto"], name: "index_cartera_casos_on_saldo_abierto"
+    t.index ["tramo"], name: "index_cartera_casos_on_tramo"
+  end
+
+  create_table "cartera_clientes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_id"
+    t.string "external_id", null: false
+    t.integer "tipo_deudor", null: false
+    t.string "identificacion", null: false
+    t.string "nombre", null: false
+    t.string "email"
+    t.string "telefono"
+    t.string "sucursal"
+    t.decimal "cupo_asignado", precision: 18, scale: 2
+    t.boolean "es_estrategico", default: false, null: false
+    t.integer "grupo_control"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "external_id"], name: "index_cartera_clientes_on_account_id_and_external_id", unique: true
+    t.index ["account_id"], name: "index_cartera_clientes_on_account_id"
+    t.index ["contact_id"], name: "index_cartera_clientes_on_contact_id"
+  end
+
+  create_table "cartera_corridas_sync", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "conector", null: false
+    t.datetime "inicio", null: false
+    t.datetime "fin"
+    t.string "estado", default: "en_progreso", null: false
+    t.integer "registros_procesados", default: 0, null: false
+    t.jsonb "errores"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_cartera_corridas_sync_on_account_id"
+  end
+
+  create_table "cartera_envios", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "campana_id", null: false
+    t.bigint "campana_regla_id"
+    t.bigint "cliente_id", null: false
+    t.bigint "factura_ids", default: [], null: false, array: true
+    t.decimal "saldo_al_enviar", precision: 18, scale: 2
+    t.string "tramo_al_enviar"
+    t.integer "dias_vencido_max_al_enviar"
+    t.string "canal"
+    t.bigint "message_id"
+    t.string "estado", default: "programado", null: false
+    t.text "razon_omision"
+    t.string "resultado"
+    t.string "categoria_plantilla"
+    t.decimal "costo_estimado", precision: 10, scale: 4
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "modo_prueba", default: false, null: false
+    t.index ["account_id", "cliente_id", "created_at"], name: "idx_on_account_id_cliente_id_created_at_4dba3b5ef9"
+    t.index ["account_id"], name: "index_cartera_envios_on_account_id"
+    t.index ["campana_id"], name: "index_cartera_envios_on_campana_id"
+    t.index ["campana_regla_id"], name: "index_cartera_envios_on_campana_regla_id"
+    t.index ["cliente_id"], name: "index_cartera_envios_on_cliente_id"
+    t.index ["factura_ids"], name: "index_cartera_envios_on_factura_ids", using: :gin
+    t.index ["message_id"], name: "index_cartera_envios_on_message_id"
+  end
+
+  create_table "cartera_eventos_radian", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "factura_id", null: false
+    t.integer "tipo_evento", null: false
+    t.datetime "fecha", null: false
+    t.string "fuente", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "factura_id", "tipo_evento"], name: "idx_cartera_eventos_radian_account_factura_tipo", unique: true
+    t.index ["account_id"], name: "index_cartera_eventos_radian_on_account_id"
+    t.index ["factura_id"], name: "index_cartera_eventos_radian_on_factura_id"
+  end
+
+  create_table "cartera_facturas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cliente_id", null: false
+    t.string "external_id", null: false
+    t.string "numero", null: false
+    t.string "cufe"
+    t.datetime "fecha_emision", null: false
+    t.datetime "fecha_vencimiento", null: false
+    t.decimal "valor_total", precision: 18, scale: 2, null: false
+    t.decimal "saldo_pendiente", precision: 18, scale: 2, null: false
+    t.integer "ultimo_tramo_notificado"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "cliente_id"], name: "index_cartera_facturas_on_account_id_and_cliente_id"
+    t.index ["account_id", "external_id"], name: "index_cartera_facturas_on_account_id_and_external_id", unique: true
+    t.index ["account_id", "fecha_vencimiento"], name: "index_cartera_facturas_on_account_id_and_fecha_vencimiento"
+    t.index ["account_id"], name: "index_cartera_facturas_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_facturas_on_cliente_id"
+  end
+
+  create_table "cartera_notas_credito", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "factura_id", null: false
+    t.string "external_id", null: false
+    t.decimal "valor", precision: 18, scale: 2, null: false
+    t.datetime "fecha", null: false
+    t.string "motivo"
+    t.datetime "created_at", null: false
+    t.index ["account_id", "external_id"], name: "index_cartera_notas_credito_on_account_id_and_external_id", unique: true
+    t.index ["account_id"], name: "index_cartera_notas_credito_on_account_id"
+    t.index ["factura_id"], name: "index_cartera_notas_credito_on_factura_id"
+  end
+
+  create_table "cartera_pagos", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cliente_id", null: false
+    t.string "external_id", null: false
+    t.datetime "fecha", null: false
+    t.decimal "valor", precision: 18, scale: 2, null: false
+    t.string "medio_pago"
+    t.datetime "created_at", null: false
+    t.index ["account_id", "external_id"], name: "index_cartera_pagos_on_account_id_and_external_id", unique: true
+    t.index ["account_id"], name: "index_cartera_pagos_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_pagos_on_cliente_id"
+  end
+
+  create_table "cartera_pesos_riesgo", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.decimal "mora_actual", precision: 5, scale: 4, default: "0.2", null: false
+    t.decimal "pagos_tardios", precision: 5, scale: 4, default: "0.25", null: false
+    t.decimal "saldo_abierto", precision: 5, scale: 4, default: "0.2", null: false
+    t.decimal "cupo_utilizado", precision: 5, scale: 4, default: "0.1", null: false
+    t.decimal "antiguedad_relacion", precision: 5, scale: 4, default: "0.1", null: false
+    t.decimal "cartera_vencida_pct", precision: 5, scale: 4, default: "0.1", null: false
+    t.decimal "total_facturado", precision: 5, scale: 4, default: "0.05", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_cartera_pesos_riesgo_on_account_id", unique: true
+  end
+
+  create_table "cartera_plantillas_email", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "nombre", null: false
+    t.string "asunto", null: false
+    t.text "cuerpo_html", null: false
+    t.jsonb "variables", default: {}
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "nombre"], name: "index_cartera_plantillas_email_on_account_id_and_nombre", unique: true
+    t.index ["account_id"], name: "index_cartera_plantillas_email_on_account_id"
+  end
+
+  create_table "cartera_plantillas_whatsapp", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "nombre", null: false
+    t.string "categoria", null: false
+    t.string "tipo", default: "text", null: false
+    t.string "idioma", default: "es", null: false
+    t.text "cuerpo", null: false
+    t.jsonb "variables", default: {}
+    t.string "content_sid"
+    t.string "estado", default: "borrador", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "nombre"], name: "index_cartera_plantillas_whatsapp_on_account_id_and_nombre", unique: true
+    t.index ["account_id"], name: "index_cartera_plantillas_whatsapp_on_account_id"
+    t.index ["content_sid"], name: "index_cartera_plantillas_whatsapp_on_content_sid"
+  end
+
+  create_table "cartera_snapshots_cliente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "cliente_id", null: false
+    t.datetime "fecha_snapshot", null: false
+    t.decimal "saldo_abierto", precision: 18, scale: 2
+    t.string "tramo"
+    t.integer "dias_vencido_max"
+    t.integer "puntaje_riesgo"
+    t.integer "score_credito"
+    t.integer "facturas_abiertas_cantidad"
+    t.decimal "total_facturado_historico", precision: 18, scale: 2
+    t.boolean "no_cobrar", default: false, null: false
+    t.string "nivel_escalamiento"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "cliente_id", "fecha_snapshot"], name: "idx_snapshots_cliente_unico_por_fecha", unique: true
+    t.index ["account_id"], name: "index_cartera_snapshots_cliente_on_account_id"
+    t.index ["cliente_id"], name: "index_cartera_snapshots_cliente_on_cliente_id"
+  end
+
+  create_table "cartera_tarifas_mensajeria", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "categoria", null: false
+    t.decimal "costo", precision: 10, scale: 4, null: false
+    t.datetime "actualizado_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "categoria"], name: "index_cartera_tarifas_mensajeria_on_account_id_and_categoria", unique: true
+    t.index ["account_id"], name: "index_cartera_tarifas_mensajeria_on_account_id"
   end
 
   create_table "categories", force: :cascade do |t|
@@ -826,6 +1597,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.boolean "blocked", default: false, null: false
     t.bigint "company_id"
     t.boolean "internal", default: false, null: false
+    t.integer "document_type"
+    t.string "secondary_phone_number"
+    t.bigint "payer_id"
     t.index "lower((email)::text), account_id", name: "index_contacts_on_lower_email_account_id"
     t.index ["account_id", "contact_type"], name: "index_contacts_on_account_id_and_contact_type"
     t.index ["account_id", "email", "phone_number", "identifier"], name: "index_contacts_on_nonempty_fields", where: "(((email)::text <> ''::text) OR ((phone_number)::text <> ''::text) OR ((identifier)::text <> ''::text))"
@@ -838,6 +1612,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.index ["identifier", "account_id"], name: "uniq_identifier_per_account_contact", unique: true
     t.index ["internal"], name: "index_contacts_on_internal"
     t.index ["name", "email", "phone_number", "identifier"], name: "index_contacts_on_name_email_phone_number_identifier", opclass: :gin_trgm_ops, using: :gin
+    t.index ["payer_id"], name: "index_contacts_on_payer_id"
     t.index ["phone_number", "account_id"], name: "index_contacts_on_phone_number_and_account_id"
   end
 
@@ -1129,6 +1904,25 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.datetime "updated_at", precision: nil, null: false
   end
 
+  create_table "import_whatsapp_chat_batches", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.bigint "contact_id"
+    t.bigint "created_by_id"
+    t.string "us_sender_name", null: false
+    t.string "phone_number", null: false
+    t.string "original_filename"
+    t.integer "status", default: 0, null: false
+    t.text "error_message"
+    t.jsonb "stats", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_import_whatsapp_chat_batches_on_account_id"
+    t.index ["contact_id"], name: "index_import_whatsapp_chat_batches_on_contact_id"
+    t.index ["created_by_id"], name: "index_import_whatsapp_chat_batches_on_created_by_id"
+    t.index ["inbox_id"], name: "index_import_whatsapp_chat_batches_on_inbox_id"
+  end
+
   create_table "inbox_assignment_policies", force: :cascade do |t|
     t.bigint "inbox_id", null: false
     t.bigint "assignment_policy_id", null: false
@@ -1249,6 +2043,201 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
     t.index ["account_id"], name: "index_macros_on_account_id"
+  end
+
+  create_table "mazda_client_logs", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "source"
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "created_at"], name: "index_mazda_client_logs_on_account_id_and_created_at"
+    t.index ["account_id"], name: "index_mazda_client_logs_on_account_id"
+  end
+
+  create_table "mazda_data_quality_flags", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.bigint "reviewed_by_id"
+    t.string "flag_type", null: false
+    t.string "severity", default: "warning", null: false
+    t.string "subject"
+    t.text "description"
+    t.string "source_table"
+    t.string "source_id"
+    t.string "status", default: "pending", null: false
+    t.text "resolution_note"
+    t.datetime "reviewed_at"
+    t.datetime "detected_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "status"], name: "index_mazda_data_quality_flags_on_account_id_and_status"
+    t.index ["account_id"], name: "index_mazda_data_quality_flags_on_account_id"
+    t.index ["flag_type", "subject"], name: "index_mazda_data_quality_flags_on_flag_type_and_subject"
+    t.index ["import_batch_id"], name: "index_mazda_data_quality_flags_on_import_batch_id"
+    t.index ["reviewed_by_id"], name: "index_mazda_data_quality_flags_on_reviewed_by_id"
+  end
+
+  create_table "mazda_import_batches", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "uploaded_by_id"
+    t.string "file_type", null: false
+    t.string "original_filename", null: false
+    t.datetime "uploaded_at", null: false
+    t.integer "row_count", default: 0, null: false
+    t.integer "rows_inserted", default: 0, null: false
+    t.integer "rows_updated", default: 0, null: false
+    t.integer "rows_skipped", default: 0, null: false
+    t.string "status", default: "processing", null: false
+    t.text "error_detail"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "file_type"], name: "index_mazda_import_batches_on_account_id_and_file_type"
+    t.index ["account_id"], name: "index_mazda_import_batches_on_account_id"
+    t.index ["uploaded_by_id"], name: "index_mazda_import_batches_on_uploaded_by_id"
+  end
+
+  create_table "mazda_invoices", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.string "salesforce_id", null: false
+    t.string "invoice_reference"
+    t.string "dealer"
+    t.string "branch"
+    t.string "billed_to_name"
+    t.string "billed_to_document_type"
+    t.string "billed_to_document"
+    t.string "asset_name"
+    t.string "vin"
+    t.string "engine"
+    t.string "version_code"
+    t.string "manufacture_vis"
+    t.string "option"
+    t.integer "model_year"
+    t.string "color"
+    t.date "purchase_date_mcol"
+    t.decimal "turn_over", precision: 14, scale: 2
+    t.string "offer_reference"
+    t.decimal "subtotal", precision: 14, scale: 2
+    t.decimal "total_invoiced", precision: 14, scale: 2
+    t.string "replaces_invoice_name"
+    t.integer "public_sale_count", null: false
+    t.string "order_identifier"
+    t.string "advisor_name"
+    t.string "advisor_name_normalized"
+    t.string "agreement_name"
+    t.string "line"
+    t.datetime "purchase_date"
+    t.jsonb "raw_payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "salesforce_id"], name: "index_mazda_invoices_on_account_id_and_salesforce_id", unique: true
+    t.index ["account_id"], name: "index_mazda_invoices_on_account_id"
+    t.index ["advisor_name_normalized"], name: "index_mazda_invoices_on_advisor_name_normalized"
+    t.index ["import_batch_id"], name: "index_mazda_invoices_on_import_batch_id"
+    t.index ["order_identifier"], name: "index_mazda_invoices_on_order_identifier"
+    t.index ["purchase_date"], name: "index_mazda_invoices_on_purchase_date"
+  end
+
+  create_table "mazda_opportunities", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.string "salesforce_id", null: false
+    t.string "account_name"
+    t.string "opportunity_name"
+    t.string "product_line"
+    t.string "opportunity_type"
+    t.string "stage"
+    t.string "source"
+    t.date "close_date"
+    t.date "account_created_at"
+    t.integer "account_completeness_pct"
+    t.decimal "opportunity_completeness_pct", precision: 7, scale: 3
+    t.string "temperature"
+    t.string "dealer_code"
+    t.string "branch"
+    t.string "city"
+    t.date "created_at_sf"
+    t.string "advisor_name"
+    t.string "advisor_name_normalized"
+    t.string "quoting_other_brand"
+    t.string "vehicle_use"
+    t.string "who_uses_vehicle"
+    t.string "marital_status"
+    t.string "occupation"
+    t.string "monthly_income"
+    t.jsonb "raw_payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "salesforce_id"], name: "index_mazda_opportunities_on_account_id_and_salesforce_id", unique: true
+    t.index ["account_id"], name: "index_mazda_opportunities_on_account_id"
+    t.index ["advisor_name_normalized"], name: "index_mazda_opportunities_on_advisor_name_normalized"
+    t.index ["city"], name: "index_mazda_opportunities_on_city"
+    t.index ["import_batch_id"], name: "index_mazda_opportunities_on_import_batch_id"
+  end
+
+  create_table "mazda_orders", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.string "salesforce_id", null: false
+    t.string "opportunity_salesforce_id"
+    t.string "dealer"
+    t.string "branch"
+    t.string "city"
+    t.string "advisor_name"
+    t.string "advisor_name_normalized"
+    t.string "order_number"
+    t.string "account_name"
+    t.date "order_date"
+    t.string "status"
+    t.string "line"
+    t.string "version_code"
+    t.string "product_name"
+    t.string "option"
+    t.integer "model_year"
+    t.string "color"
+    t.decimal "list_price", precision: 14, scale: 2
+    t.decimal "unit_price", precision: 14, scale: 2
+    t.decimal "discount_pct", precision: 7, scale: 3
+    t.decimal "total_price", precision: 14, scale: 2
+    t.string "credit_approved"
+    t.string "bank"
+    t.string "trade_in"
+    t.date "delivery_date"
+    t.datetime "closing_date"
+    t.string "commercial_actions"
+    t.string "campaign_origin"
+    t.string "soat_insurer"
+    t.string "policy_insurer"
+    t.string "delivery_duration"
+    t.jsonb "raw_payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "salesforce_id"], name: "index_mazda_orders_on_account_id_and_salesforce_id", unique: true
+    t.index ["account_id"], name: "index_mazda_orders_on_account_id"
+    t.index ["advisor_name_normalized"], name: "index_mazda_orders_on_advisor_name_normalized"
+    t.index ["city"], name: "index_mazda_orders_on_city"
+    t.index ["import_batch_id"], name: "index_mazda_orders_on_import_batch_id"
+    t.index ["opportunity_salesforce_id"], name: "index_mazda_orders_on_opportunity_salesforce_id"
+    t.index ["order_date"], name: "index_mazda_orders_on_order_date"
+  end
+
+  create_table "mazda_report_snapshots", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.string "report_key", null: false
+    t.datetime "run_at", null: false
+    t.date "range_start"
+    t.date "range_end"
+    t.jsonb "dimensions", default: {}, null: false
+    t.string "metric", null: false
+    t.decimal "value", precision: 14, scale: 3, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "report_key", "run_at"], name: "idx_on_account_id_report_key_run_at_9be47e238f"
+    t.index ["account_id"], name: "index_mazda_report_snapshots_on_account_id"
+    t.index ["dimensions"], name: "index_mazda_report_snapshots_on_dimensions", using: :gin
+    t.index ["import_batch_id"], name: "index_mazda_report_snapshots_on_import_batch_id"
   end
 
   create_table "mentions", force: :cascade do |t|
@@ -1558,7 +2547,9 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
     t.datetime "updated_at", precision: nil, null: false
     t.string "icon", default: ""
     t.string "icon_color", default: ""
+    t.bigint "inbox_id"
     t.index ["account_id"], name: "index_teams_on_account_id"
+    t.index ["inbox_id"], name: "index_teams_on_inbox_id", unique: true
     t.index ["name", "account_id"], name: "index_teams_on_name_and_account_id", unique: true
   end
 
@@ -1664,11 +2655,145 @@ ActiveRecord::Schema[7.2].define(version: 2026_09_16_120000) do
   add_foreign_key "agent_availability_schedules", "accounts", on_delete: :cascade
   add_foreign_key "agent_availability_schedules", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "agent_availability_schedules", "users", on_delete: :cascade
+  add_foreign_key "auditoria_advisor_daily_summaries", "accounts"
+  add_foreign_key "auditoria_advisor_daily_summaries", "users"
+  add_foreign_key "auditoria_ai_field_configs", "accounts", on_delete: :cascade
+  add_foreign_key "auditoria_ai_usage_logs", "accounts", on_delete: :cascade
+  add_foreign_key "auditoria_ai_usage_logs", "conversations", on_delete: :nullify
+  add_foreign_key "auditoria_ai_usage_logs", "messages", on_delete: :nullify
+  add_foreign_key "auditoria_categories", "accounts", on_delete: :cascade
+  add_foreign_key "auditoria_categories", "auditoria_categories", column: "parent_id", on_delete: :nullify
+  add_foreign_key "auditoria_category_mentions", "accounts", on_delete: :cascade
+  add_foreign_key "auditoria_category_mentions", "auditoria_categories", column: "category_id", on_delete: :cascade
+  add_foreign_key "auditoria_category_mentions", "conversations", on_delete: :cascade
+  add_foreign_key "auditoria_category_mentions", "messages", on_delete: :cascade
+  add_foreign_key "auditoria_conversation_analyses", "accounts", on_delete: :cascade
+  add_foreign_key "auditoria_conversation_analyses", "conversations", on_delete: :cascade
+  add_foreign_key "calendario_account_data_exports", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_account_data_exports", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "calendario_account_data_imports", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_account_data_imports", "inboxes", on_delete: :nullify
+  add_foreign_key "calendario_account_data_imports", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "calendario_appointment_audit_logs", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_appointment_audit_logs", "calendario_appointments", column: "appointment_id", on_delete: :cascade
+  add_foreign_key "calendario_appointment_audit_logs", "users", on_delete: :nullify
+  add_foreign_key "calendario_appointment_event_triggers", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_appointment_event_triggers", "inboxes", on_delete: :cascade
+  add_foreign_key "calendario_appointment_trigger_firings", "calendario_appointment_event_triggers", column: "trigger_id", on_delete: :cascade
+  add_foreign_key "calendario_appointment_trigger_firings", "calendario_appointments", column: "appointment_id", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "calendario_patients", column: "patient_id", on_delete: :restrict
+  add_foreign_key "calendario_appointments", "calendario_payers", column: "payer_id"
+  add_foreign_key "calendario_appointments", "calendario_professionals", column: "professional_id", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "calendario_services", column: "service_id", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "contacts", on_delete: :cascade
+  add_foreign_key "calendario_appointments", "conversations", on_delete: :nullify
+  add_foreign_key "calendario_appointments", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "calendario_bot_sessions", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_bot_sessions", "calendario_patients", column: "patient_id"
+  add_foreign_key "calendario_bot_sessions", "calendario_welcome_bot_flows", column: "welcome_bot_flow_id", on_delete: :cascade
+  add_foreign_key "calendario_bot_sessions", "conversations", on_delete: :cascade
+  add_foreign_key "calendario_contact_patient_authorizations", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_contact_patient_authorizations", "calendario_patients", column: "patient_id", on_delete: :cascade
+  add_foreign_key "calendario_contact_patient_authorizations", "contacts", on_delete: :cascade
+  add_foreign_key "calendario_contact_session_credits", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_contact_session_credits", "calendario_appointments", column: "consumed_by_appointment_id", on_delete: :nullify
+  add_foreign_key "calendario_contact_session_credits", "calendario_appointments", column: "granted_by_appointment_id", on_delete: :cascade
+  add_foreign_key "calendario_contact_session_credits", "calendario_patients", column: "patient_id", on_delete: :restrict
+  add_foreign_key "calendario_contact_session_credits", "contacts", on_delete: :cascade
+  add_foreign_key "calendario_message_templates", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_open_days", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_open_days", "calendario_professionals", column: "professional_id", on_delete: :cascade
+  add_foreign_key "calendario_open_days", "users", column: "opened_by_id", on_delete: :nullify
+  add_foreign_key "calendario_patients", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_patients", "calendario_payers", column: "eps_affiliation_payer_id"
+  add_foreign_key "calendario_payers", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_professional_availabilities", "calendario_professionals", column: "professional_id", on_delete: :cascade
+  add_foreign_key "calendario_professionals", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_professionals", "calendario_specialties", column: "specialty_id", on_delete: :nullify
+  add_foreign_key "calendario_professionals", "users", on_delete: :nullify
+  add_foreign_key "calendario_service_prices", "calendario_payers", column: "payer_id", on_delete: :cascade
+  add_foreign_key "calendario_service_prices", "calendario_services", column: "service_id", on_delete: :cascade
+  add_foreign_key "calendario_service_professionals", "calendario_professionals", column: "professional_id", on_delete: :cascade
+  add_foreign_key "calendario_service_professionals", "calendario_services", column: "service_id", on_delete: :cascade
+  add_foreign_key "calendario_services", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_specialties", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "calendario_appointments", column: "fulfilled_by_appointment_id", on_delete: :nullify
+  add_foreign_key "calendario_waitlist_entries", "calendario_patients", column: "patient_id", on_delete: :restrict
+  add_foreign_key "calendario_waitlist_entries", "calendario_professionals", column: "professional_id", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "calendario_services", column: "service_id", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "calendario_specialties", column: "specialty_id", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_entries", "contacts", on_delete: :cascade
+  add_foreign_key "calendario_waitlist_notes", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_welcome_bot_flows", "accounts", on_delete: :cascade
+  add_foreign_key "calendario_welcome_bot_flows", "inboxes", on_delete: :cascade
+  add_foreign_key "calendario_working_day_overrides", "accounts"
+  add_foreign_key "calendario_working_day_overrides", "inboxes"
   add_foreign_key "campaign_recipients", "accounts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "campaigns", on_delete: :cascade
   add_foreign_key "campaign_recipients", "contacts", on_delete: :cascade
   add_foreign_key "campaign_recipients", "inboxes", on_delete: :cascade
+  add_foreign_key "cartera_alertas", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_alertas", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_alertas", "cartera_facturas", column: "factura_id", on_delete: :cascade
+  add_foreign_key "cartera_aplicaciones_pago", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_aplicaciones_pago", "cartera_facturas", column: "factura_id", on_delete: :cascade
+  add_foreign_key "cartera_aplicaciones_pago", "cartera_pagos", column: "pago_id", on_delete: :cascade
+  add_foreign_key "cartera_campana_reglas", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_campana_reglas", "cartera_campanas", column: "campana_id", on_delete: :cascade
+  add_foreign_key "cartera_campana_reglas", "cartera_plantillas_email", column: "plantilla_email_id", on_delete: :nullify
+  add_foreign_key "cartera_campanas", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_campanas", "captain_assistants", on_delete: :nullify
+  add_foreign_key "cartera_campanas", "inboxes", column: "inbox_email_id", on_delete: :nullify
+  add_foreign_key "cartera_campanas", "inboxes", column: "inbox_whatsapp_id", on_delete: :nullify
+  add_foreign_key "cartera_canales_bloqueados", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_canales_bloqueados", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_casos", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_casos", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_casos", "users", column: "excluido_por_user_id", on_delete: :nullify
+  add_foreign_key "cartera_clientes", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_clientes", "contacts", on_delete: :nullify
+  add_foreign_key "cartera_corridas_sync", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_envios", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_envios", "cartera_campana_reglas", column: "campana_regla_id", on_delete: :nullify
+  add_foreign_key "cartera_envios", "cartera_campanas", column: "campana_id", on_delete: :cascade
+  add_foreign_key "cartera_envios", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_eventos_radian", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_eventos_radian", "cartera_facturas", column: "factura_id", on_delete: :cascade
+  add_foreign_key "cartera_facturas", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_facturas", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_notas_credito", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_notas_credito", "cartera_facturas", column: "factura_id", on_delete: :cascade
+  add_foreign_key "cartera_pagos", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_pagos", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_pesos_riesgo", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_plantillas_email", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_plantillas_whatsapp", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_snapshots_cliente", "accounts", on_delete: :cascade
+  add_foreign_key "cartera_snapshots_cliente", "cartera_clientes", column: "cliente_id", on_delete: :cascade
+  add_foreign_key "cartera_tarifas_mensajeria", "accounts", on_delete: :cascade
+  add_foreign_key "contacts", "calendario_payers", column: "payer_id", on_delete: :nullify
+  add_foreign_key "import_whatsapp_chat_batches", "accounts", on_delete: :cascade
+  add_foreign_key "import_whatsapp_chat_batches", "contacts", on_delete: :nullify
+  add_foreign_key "import_whatsapp_chat_batches", "inboxes", on_delete: :cascade
+  add_foreign_key "import_whatsapp_chat_batches", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "mazda_client_logs", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_data_quality_flags", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_data_quality_flags", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "mazda_data_quality_flags", "users", column: "reviewed_by_id", on_delete: :nullify
+  add_foreign_key "mazda_import_batches", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_import_batches", "users", column: "uploaded_by_id", on_delete: :nullify
+  add_foreign_key "mazda_invoices", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_invoices", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "mazda_opportunities", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_opportunities", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "mazda_orders", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_orders", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "mazda_report_snapshots", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_report_snapshots", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "teams", "inboxes", on_delete: :cascade
   add_foreign_key "user_sessions", "users"
   create_trigger("accounts_after_insert_row_tr", :generated => true, :compatibility => 1).
       on("accounts").

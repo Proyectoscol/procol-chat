@@ -1,30 +1,40 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { subDays } from 'date-fns';
+import { format, startOfMonth } from 'date-fns';
 import WootDatePicker from 'dashboard/components/ui/DatePicker/DatePicker.vue';
 import { DATE_RANGE_TYPES } from 'dashboard/components/ui/DatePicker/helpers/DatePickerHelper';
 import MultiSelect from 'dashboard/components-next/filter/inputs/MultiSelect.vue';
+import SingleSelect from 'dashboard/components-next/filter/inputs/SingleSelect.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 
 const props = defineProps({
   filterOptions: { type: Object, default: () => ({}) },
-  uploading: { type: String, default: '' },
 });
 
-const emit = defineEmits(['change', 'upload']);
+const emit = defineEmits(['change']);
 
 const { t } = useI18n();
 
-const customDateRange = ref([subDays(new Date(), 30), new Date()]);
-const selectedDateRange = ref(DATE_RANGE_TYPES.LAST_30_DAYS);
-const compareMode = ref('none');
+const customDateRange = ref([startOfMonth(new Date()), new Date()]);
+const selectedDateRange = ref(DATE_RANGE_TYPES.MONTH_TO_DATE);
+const selectedCompare = ref(null);
+
+const COMPARE_OPTIONS = [
+  {
+    id: 'previous_period',
+    name: t('MAZDA_REPORT.FILTERS.COMPARE_PREVIOUS'),
+  },
+  { id: 'previous_year', name: t('MAZDA_REPORT.FILTERS.COMPARE_YEAR') },
+];
 
 const FILTER_FIELDS = [
   { key: 'city', label: t('MAZDA_REPORT.FILTERS.CITY') },
   { key: 'advisor', label: t('MAZDA_REPORT.FILTERS.ADVISOR') },
   { key: 'line', label: t('MAZDA_REPORT.FILTERS.LINE') },
   { key: 'product', label: t('MAZDA_REPORT.FILTERS.PRODUCT') },
+  { key: 'status', label: t('MAZDA_REPORT.ORDERS.STATUS') },
   {
     key: 'opportunity_type',
     label: t('MAZDA_REPORT.FILTERS.OPPORTUNITY_TYPE'),
@@ -39,6 +49,7 @@ const selected = ref({
   advisor: [],
   line: [],
   product: [],
+  status: [],
   opportunity_type: [],
   origin: [],
   stage: [],
@@ -59,28 +70,24 @@ const onDateRangeChange = ([startDate, endDate, rangeType]) => {
   selectedDateRange.value = rangeType || DATE_RANGE_TYPES.CUSTOM_RANGE;
 };
 
-const fileInput = ref(null);
-const pendingFileType = ref('');
-
-const triggerUpload = fileType => {
-  pendingFileType.value = fileType;
-  fileInput.value.click();
-};
-
-const onFileSelected = event => {
-  const [file] = event.target.files;
-  if (file) emit('upload', { file, fileType: pendingFileType.value });
-  event.target.value = '';
-};
-
 const payload = computed(() => ({
-  since: customDateRange.value[0]?.toISOString().slice(0, 10),
-  until: customDateRange.value[1]?.toISOString().slice(0, 10),
-  compare: compareMode.value,
+  // toISOString() convierte a UTC: un "fin de día" local (23:59:59.999,
+  // como calcula "Mes anterior"/flechas de navegación) cruza al día
+  // siguiente en UTC si la zona horaria está detrás de UTC (ej. Colombia,
+  // UTC-5), mandando "2026-12-01" al backend en vez de "2026-11-30".
+  // format() usa los componentes de hora local, sin ese corrimiento.
+  since: customDateRange.value[0]
+    ? format(customDateRange.value[0], 'yyyy-MM-dd')
+    : undefined,
+  until: customDateRange.value[1]
+    ? format(customDateRange.value[1], 'yyyy-MM-dd')
+    : undefined,
+  compare: selectedCompare.value?.id || 'none',
   city: selected.value.city.map(o => o.id),
   advisor: selected.value.advisor.map(o => o.id),
   line: selected.value.line.map(o => o.id),
   product: selected.value.product.map(o => o.id),
+  status: selected.value.status.map(o => o.id),
   opportunity_type: selected.value.opportunity_type.map(o => o.id),
   origin: selected.value.origin.map(o => o.id),
   stage: selected.value.stage.map(o => o.id),
@@ -88,56 +95,66 @@ const payload = computed(() => ({
 }));
 
 watch(payload, value => emit('change', value), { immediate: true, deep: true });
+
+const compareChip = computed(() => {
+  if (!selectedCompare.value) return null;
+  return { scope: 'compare', label: selectedCompare.value.name };
+});
+
+const activeChips = computed(() => {
+  const chips = FILTER_FIELDS.flatMap(field =>
+    selected.value[field.key].map(option => ({
+      scope: 'field',
+      field: field.key,
+      id: option.id,
+      label: `${field.label}: ${option.name}`,
+    }))
+  );
+  if (compareChip.value) chips.push(compareChip.value);
+  return chips;
+});
+
+const removeChip = chip => {
+  if (chip.scope === 'compare') {
+    selectedCompare.value = null;
+    return;
+  }
+  selected.value[chip.field] = selected.value[chip.field].filter(
+    option => option.id !== chip.id
+  );
+};
+
+const clearAllFilters = () => {
+  FILTER_FIELDS.forEach(field => {
+    selected.value[field.key] = [];
+  });
+  selectedCompare.value = null;
+};
 </script>
 
 <template>
   <div class="flex flex-col gap-3 mb-4">
     <div class="flex flex-wrap items-center gap-2">
-      <WootDatePicker
-        v-model:date-range="customDateRange"
-        v-model:range-type="selectedDateRange"
-        @date-range-changed="onDateRangeChange"
-      />
-      <select
-        v-model="compareMode"
-        class="h-8 text-sm rounded-lg border border-n-weak bg-n-alpha-2 px-2"
-      >
-        <option value="none">
-          {{ t('MAZDA_REPORT.FILTERS.COMPARE_NONE') }}
-        </option>
-        <option value="previous_period">
-          {{ t('MAZDA_REPORT.FILTERS.COMPARE_PREVIOUS') }}
-        </option>
-        <option value="previous_year">
-          {{ t('MAZDA_REPORT.FILTERS.COMPARE_YEAR') }}
-        </option>
-      </select>
-      <div class="flex-1" />
-      <Button
-        sm
-        faded
-        slate
-        :label="t('MAZDA_REPORT.UPLOAD.ORDERS')"
-        :is-loading="uploading === 'pedidos'"
-        @click="triggerUpload('pedidos')"
-      />
-      <Button
-        sm
-        faded
-        slate
-        :label="t('MAZDA_REPORT.UPLOAD.OPPORTUNITIES')"
-        :is-loading="uploading === 'completitud'"
-        @click="triggerUpload('completitud')"
-      />
-      <input
-        ref="fileInput"
-        type="file"
-        accept=".xlsx"
-        class="hidden"
-        @change="onFileSelected"
-      />
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-1">
+        <span class="text-xs text-n-slate-10">
+          {{ t('MAZDA_REPORT.FILTERS.DATE_RANGE') }}
+        </span>
+        <WootDatePicker
+          v-model:date-range="customDateRange"
+          v-model:range-type="selectedDateRange"
+          @date-range-changed="onDateRangeChange"
+        />
+      </div>
+      <div class="flex items-center gap-1">
+        <span class="text-xs text-n-slate-10">
+          {{ t('MAZDA_REPORT.FILTERS.COMPARE') }}
+        </span>
+        <SingleSelect
+          v-model="selectedCompare"
+          :options="COMPARE_OPTIONS"
+          disable-search
+        />
+      </div>
       <div
         v-for="field in FILTER_FIELDS"
         :key="field.key"
@@ -149,6 +166,29 @@ watch(payload, value => emit('change', value), { immediate: true, deep: true });
           :options="optionsFor(field.key)"
         />
       </div>
+    </div>
+    <div v-if="activeChips.length" class="flex flex-wrap items-center gap-1.5">
+      <span
+        v-for="(chip, index) in activeChips"
+        :key="`${chip.scope}-${chip.field}-${chip.id}-${index}`"
+        class="inline-flex items-center gap-1 rounded-full bg-n-alpha-2 text-n-slate-11 text-xs px-2.5 py-1"
+      >
+        {{ chip.label }}
+        <button
+          type="button"
+          class="text-n-slate-9 hover:text-n-slate-12"
+          @click="removeChip(chip)"
+        >
+          <Icon icon="i-lucide-x" class="size-3" />
+        </button>
+      </span>
+      <Button
+        ghost
+        slate
+        xs
+        :label="t('MAZDA_REPORT.FILTERS.CLEAR_ALL')"
+        @click="clearAllFilters"
+      />
     </div>
   </div>
 </template>

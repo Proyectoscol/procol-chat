@@ -6,10 +6,11 @@ class MazdaImportBatchesAPI extends ApiClient {
     super('mazda/import_batches', { accountScoped: true });
   }
 
-  upload(file, fileType) {
+  // El tipo de archivo (pedidos/completitud) se detecta en el backend por
+  // las columnas que trae, no lo elige el usuario.
+  upload(file) {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('file_type', fileType);
     return axios.post(this.url, formData);
   }
 }

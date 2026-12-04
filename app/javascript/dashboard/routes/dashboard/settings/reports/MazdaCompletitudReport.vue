@@ -1,14 +1,20 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import ReportHeader from './components/ReportHeader.vue';
 import ReportMetricCard from './components/ReportMetricCard.vue';
 import Tabs from 'dashboard/components/ui/Tabs/Tabs.vue';
 import TabsItem from 'dashboard/components/ui/Tabs/TabsItem.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import MazdaFilterBar from './components/Mazda/MazdaFilterBar.vue';
 import MazdaBreakdownTable from './components/Mazda/MazdaBreakdownTable.vue';
 import MazdaAnomaliesTable from './components/Mazda/MazdaAnomaliesTable.vue';
+import MazdaAdvisorComparisonTable from './components/Mazda/MazdaAdvisorComparisonTable.vue';
+import MazdaAdvisorLineChart from './components/Mazda/MazdaAdvisorLineChart.vue';
+import MazdaDonutChart from './components/Mazda/MazdaDonutChart.vue';
+import MazdaOpportunitiesByMonthChart from './components/Mazda/MazdaOpportunitiesByMonthChart.vue';
+import MazdaDrilldownModal from './components/Mazda/MazdaDrilldownModal.vue';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
 import mazdaDataQualityFlagsAPI from 'dashboard/api/mazda/dataQualityFlags';
@@ -20,12 +26,13 @@ const TABS = [
   t('MAZDA_REPORT.TABS.SUMMARY'),
   t('MAZDA_REPORT.TABS.ORDERS'),
   t('MAZDA_REPORT.TABS.ADVISORS'),
+  t('MAZDA_REPORT.TABS.ADVISOR_COMPARISON'),
   t('MAZDA_REPORT.TABS.OPPORTUNITIES'),
 ];
 
 const report = ref(null);
 const isLoading = ref(false);
-const uploading = ref('');
+const uploading = ref(false);
 const lastFilters = ref({});
 
 const fetchReport = async filters => {
@@ -41,16 +48,68 @@ const fetchReport = async filters => {
   }
 };
 
-const onUpload = async ({ file, fileType }) => {
-  uploading.value = fileType;
+const sleep = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
+const FILE_TYPE_LABEL = {
+  pedidos: t('MAZDA_REPORT.UPLOAD.ORDERS'),
+  completitud: t('MAZDA_REPORT.UPLOAD.OPPORTUNITIES'),
+};
+
+const POLL_INTERVAL_MS = 2000;
+const POLL_MAX_ATTEMPTS = 30;
+
+// La carga corre en Sidekiq (puede tardar varios segundos); se consulta el
+// batch hasta que quede "done"/"failed" en vez de adivinar con un timeout
+// fijo, así el usuario sabe de verdad cuándo ya puede ver los datos.
+const pollImportBatch = async batchId => {
+  for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    await sleep(POLL_INTERVAL_MS);
+    // eslint-disable-next-line no-await-in-loop
+    const { data: batch } = await mazdaImportBatchesAPI.show(batchId);
+    if (batch.status === 'done') {
+      const typeLabel = FILE_TYPE_LABEL[batch.file_type] || batch.file_type;
+      useAlert(
+        t('MAZDA_REPORT.UPLOAD.DONE', {
+          type: typeLabel,
+          inserted: batch.rows_inserted,
+          updated: batch.rows_updated,
+        })
+      );
+      fetchReport(lastFilters.value);
+      return;
+    }
+    if (batch.status === 'failed') {
+      useAlert(batch.error_detail || t('MAZDA_REPORT.UPLOAD.ERROR'));
+      return;
+    }
+  }
+  useAlert(t('MAZDA_REPORT.UPLOAD.TIMEOUT'));
+};
+
+const fileInput = useTemplateRef('fileInput');
+
+const triggerUpload = () => {
+  fileInput.value?.click();
+};
+
+const onFileSelected = async event => {
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+
+  uploading.value = true;
   try {
-    await mazdaImportBatchesAPI.upload(file, fileType);
+    const { data } = await mazdaImportBatchesAPI.upload(file);
     useAlert(t('MAZDA_REPORT.UPLOAD.SUCCESS'));
-    setTimeout(() => fetchReport(lastFilters.value), 4000);
+    await pollImportBatch(data.id);
   } catch (error) {
     useAlert(error?.response?.data?.error || t('MAZDA_REPORT.UPLOAD.ERROR'));
   } finally {
-    uploading.value = '';
+    uploading.value = false;
   }
 };
 
@@ -66,20 +125,125 @@ const onReviewAnomaly = async flag => {
 };
 
 const fmtPct = value =>
-  value === null || value === undefined ? '—' : `${value}%`;
+  value === null || value === undefined ? 'N/A' : `${value}%`;
+
+// El backend manda stage_breakdown con las etapas reales presentes en los
+// datos filtrados (no una lista fija) para no asumir qué etapas existen.
+const advisorFunnelStages = computed(() =>
+  report.value?.advisor_funnel?.[0]
+    ? Object.keys(report.value.advisor_funnel[0].stage_breakdown)
+    : []
+);
+
+const sumBy = (rows, key) =>
+  rows.reduce((sum, row) => sum + (Number(row[key]) || 0), 0);
+// Promedio ponderado por oportunidades, no promedio simple de los promedios
+// de cada asesor — si no, un asesor con 2 oportunidades pesaría igual que
+// uno con 200.
+const weightedAvg = (rows, valueKey, weightKey) => {
+  const totalWeight = sumBy(rows, weightKey);
+  if (!totalWeight) return null;
+  const weightedSum = rows.reduce(
+    (sum, row) =>
+      sum + (Number(row[valueKey]) || 0) * (Number(row[weightKey]) || 0),
+    0
+  );
+  return Math.round((weightedSum / totalWeight) * 10) / 10;
+};
+
+const advisorRankingTotal = computed(() =>
+  sumBy(report.value?.advisor_ranking || [], 'orders_count')
+);
+
+const advisorFunnelTotals = computed(() => {
+  const rows = report.value?.advisor_funnel || [];
+  const opportunitiesCount = sumBy(rows, 'opportunities_count');
+  const wonCount = sumBy(rows, 'won_count');
+  return {
+    opportunitiesCount,
+    closingRatePct: opportunitiesCount
+      ? Math.round((wonCount / opportunitiesCount) * 1000) / 10
+      : 0,
+    avgOpportunityCompleteness: weightedAvg(
+      rows,
+      'avg_opportunity_completeness',
+      'opportunities_count'
+    ),
+    avgAccountCompleteness: weightedAvg(
+      rows,
+      'avg_account_completeness',
+      'opportunities_count'
+    ),
+    stageTotals: advisorFunnelStages.value.map(stage =>
+      rows.reduce((sum, row) => sum + (row.stage_breakdown[stage] || 0), 0)
+    ),
+  };
+});
+
+const closingRateByCityTotals = computed(() => {
+  const rows = report.value?.closing_rate_by_city || [];
+  const opportunitiesCount = sumBy(rows, 'opportunities_count');
+  const wonCount = sumBy(rows, 'won_count');
+  return {
+    opportunitiesCount,
+    closingRatePct: opportunitiesCount
+      ? Math.round((wonCount / opportunitiesCount) * 1000) / 10
+      : 0,
+  };
+});
+
+const drilldownModal = useTemplateRef('drilldownModal');
+const drilldownRows = ref([]);
+const drilldownTitle = ref('');
+const drilldownLoading = ref(false);
+
+const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
+  drilldownTitle.value = title;
+  drilldownRows.value = [];
+  drilldownLoading.value = true;
+  drilldownModal.value?.open();
+  try {
+    const { data } = await mazdaReportsAPI.drilldown({
+      source,
+      dimensions,
+      filters: lastFilters.value,
+      scope,
+    });
+    drilldownRows.value = data;
+  } catch (error) {
+    useAlert(t('MAZDA_REPORT.DRILLDOWN.ERROR'));
+  } finally {
+    drilldownLoading.value = false;
+  }
+};
 </script>
 
 <template>
   <ReportHeader
     :header-title="t('MAZDA_REPORT.HEADER')"
     :header-description="t('MAZDA_REPORT.DESCRIPTION')"
-  />
+  >
+    <Button
+      ghost
+      slate
+      sm
+      icon="i-lucide-upload"
+      :label="t('MAZDA_REPORT.UPLOAD.LABEL')"
+      :is-loading="uploading"
+      @click="triggerUpload"
+    />
+    <input
+      ref="fileInput"
+      type="file"
+      accept=".xlsx,.xls"
+      class="hidden"
+      @change="onFileSelected"
+    />
+  </ReportHeader>
 
   <MazdaFilterBar
     :filter-options="report?.filter_options || {}"
-    :uploading="uploading"
     @change="fetchReport"
-    @upload="onUpload"
   />
 
   <Tabs :index="activeTabIndex" @change="activeTabIndex = $event">
@@ -117,7 +281,9 @@ const fmtPct = value =>
           :info-text="t('MAZDA_REPORT.SUMMARY.ACCOUNT_COMPLETENESS_INFO')"
         />
       </div>
+      <!-- Oculto a pedido del usuario — no borrar, puede querer mostrarlo luego -->
       <MazdaAnomaliesTable
+        v-show="false"
         :anomalies="report.anomalies"
         @review="onReviewAnomaly"
       />
@@ -127,6 +293,9 @@ const fmtPct = value =>
           :key-label="t('MAZDA_REPORT.FILTERS.CITY')"
           :rows="report.orders_by_city"
           :limit="5"
+          source="orders"
+          column="city"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.SUMMARY.TOP_VERSIONS')"
@@ -139,32 +308,108 @@ const fmtPct = value =>
             }))
           "
           :limit="5"
+          source="orders"
+          column="product_name"
+          @drilldown="onDrilldown"
         />
       </div>
     </template>
 
     <!-- PEDIDOS -->
     <template v-else-if="activeTabIndex === 1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <MazdaDonutChart
+          :title="t('MAZDA_REPORT.ORDERS.INVOICED_BY_LINE')"
+          :rows="report.invoiced_orders_by_line"
+          source="invoices"
+          column="line"
+          @drilldown="onDrilldown"
+        />
+        <MazdaDonutChart
+          :title="t('MAZDA_REPORT.ORDERS.DELIVERED_BY_LINE')"
+          :rows="report.delivered_orders_by_line"
+          source="orders"
+          column="line"
+          scope="delivered"
+          @drilldown="onDrilldown"
+        />
+      </div>
+      <MazdaAdvisorLineChart
+        :data="report.invoiced_advisor_line_breakdown"
+        :title="t('MAZDA_REPORT.ORDERS.INVOICED_BY_ADVISOR')"
+        :hint="t('MAZDA_REPORT.ADVISORS.LINE_CHART_HINT')"
+        source="invoices"
+        @drilldown="onDrilldown"
+      />
+      <MazdaAdvisorLineChart
+        :data="report.delivered_advisor_line_breakdown"
+        :title="t('MAZDA_REPORT.ORDERS.DELIVERED_BY_ADVISOR')"
+        :hint="t('MAZDA_REPORT.ADVISORS.LINE_CHART_HINT')"
+        scope="delivered"
+        @drilldown="onDrilldown"
+      />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
+          <h3 class="text-sm font-medium text-n-slate-12 mb-3">
+            {{ t('MAZDA_REPORT.ORDERS.OPPORTUNITIES_VS_ORDERS') }}
+          </h3>
+          <div class="flex gap-4">
+            <div class="flex-1 bg-n-alpha-1 rounded-lg p-3">
+              <div class="text-xl font-semibold text-n-slate-12">
+                {{ report.summary.opportunities_count }}
+              </div>
+              <div class="text-xs text-n-slate-10">
+                {{ t('MAZDA_REPORT.SUMMARY.OPPORTUNITIES') }}
+              </div>
+            </div>
+            <div class="flex-1 bg-n-alpha-1 rounded-lg p-3">
+              <div class="text-xl font-semibold text-n-slate-12">
+                {{ report.summary.orders_count }}
+              </div>
+              <div class="text-xs text-n-slate-10">
+                {{ t('MAZDA_REPORT.SUMMARY.ORDERS') }}
+              </div>
+            </div>
+          </div>
+        </div>
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.ORDERS.BY_STATUS')"
+          :key-label="t('MAZDA_REPORT.ORDERS.STATUS')"
+          :rows="report.orders_by_status"
+          source="orders"
+          column="status"
+          @drilldown="onDrilldown"
+        />
+      </div>
       <MazdaBreakdownTable
         :title="t('MAZDA_REPORT.ORDERS.BY_CITY')"
         :key-label="t('MAZDA_REPORT.FILTERS.CITY')"
         :rows="report.orders_by_city"
+        source="orders"
+        column="city"
+        @drilldown="onDrilldown"
       />
       <MazdaBreakdownTable
         :title="t('MAZDA_REPORT.ORDERS.BY_VERSION')"
         :key-label="t('MAZDA_REPORT.FILTERS.PRODUCT')"
         :rows="
           report.orders_by_line_and_version.map(r => ({
-            key: `${r.line} — ${r.product_name}`,
+            key: r.product_name,
             count: r.count,
             pct: r.pct,
           }))
         "
+        source="orders"
+        column="product_name"
+        @drilldown="onDrilldown"
       />
       <MazdaBreakdownTable
         :title="t('MAZDA_REPORT.ORDERS.BY_LINE')"
         :key-label="t('MAZDA_REPORT.FILTERS.LINE')"
         :rows="report.orders_by_line"
+        source="orders"
+        column="line"
+        @drilldown="onDrilldown"
       />
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <MazdaBreakdownTable
@@ -172,6 +417,9 @@ const fmtPct = value =>
           :key-label="t('MAZDA_REPORT.ORDERS.COLOR')"
           :rows="report.orders_by_color"
           :limit="10"
+          source="orders"
+          column="color"
+          @drilldown="onDrilldown"
         />
         <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
           <h3 class="text-sm font-medium text-n-slate-12 mb-3">
@@ -201,123 +449,240 @@ const fmtPct = value =>
         :title="t('MAZDA_REPORT.ORDERS.BY_BANK')"
         :key-label="t('MAZDA_REPORT.ORDERS.BANK')"
         :rows="report.orders_by_bank"
+        source="orders"
+        column="bank"
+        @drilldown="onDrilldown"
       />
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <MazdaBreakdownTable
-          :title="t('MAZDA_REPORT.ORDERS.COMMERCIAL_ACTIONS')"
-          :key-label="t('MAZDA_REPORT.ORDERS.COMMERCIAL_ACTIONS')"
-          :rows="report.orders_by_commercial_action"
-        />
-        <MazdaBreakdownTable
-          :title="t('MAZDA_REPORT.ORDERS.CAMPAIGN_ORIGIN')"
-          :key-label="t('MAZDA_REPORT.ORDERS.CAMPAIGN_ORIGIN')"
-          :rows="report.orders_by_campaign_origin"
-        />
-      </div>
+      <MazdaBreakdownTable
+        :title="t('MAZDA_REPORT.ORDERS.CAMPAIGN_ORIGIN')"
+        :key-label="t('MAZDA_REPORT.ORDERS.CAMPAIGN_ORIGIN')"
+        :rows="report.orders_by_campaign_origin"
+        source="orders"
+        column="campaign_origin"
+        @drilldown="onDrilldown"
+      />
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.ORDERS.SOAT')"
           :key-label="t('MAZDA_REPORT.ORDERS.SOAT')"
           :rows="report.orders_by_soat_insurer"
+          source="orders"
+          column="soat_insurer"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.ORDERS.POLICY')"
           :key-label="t('MAZDA_REPORT.ORDERS.POLICY')"
           :rows="report.orders_by_policy_insurer"
+          source="orders"
+          column="policy_insurer"
+          @drilldown="onDrilldown"
         />
       </div>
       <MazdaBreakdownTable
         :title="t('MAZDA_REPORT.ORDERS.DELIVERY_DURATION')"
         :key-label="t('MAZDA_REPORT.ORDERS.DELIVERY_DURATION')"
         :rows="report.orders_by_delivery_duration"
+        source="orders"
+        column="delivery_duration"
+        @drilldown="onDrilldown"
       />
     </template>
 
     <!-- ASESORES -->
     <template v-else-if="activeTabIndex === 2">
-      <div
-        class="bg-n-solid-1 border border-n-weak rounded-xl p-4 overflow-x-auto"
-      >
+      <MazdaAdvisorLineChart
+        :data="report.advisor_line_breakdown"
+        @drilldown="onDrilldown"
+      />
+      <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
         <h3 class="text-sm font-medium text-n-slate-12 mb-3">
           {{ t('MAZDA_REPORT.ADVISORS.RANKING') }}
         </h3>
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs uppercase text-n-slate-10">
-              <th class="py-1">{{ t('MAZDA_REPORT.FILTERS.ADVISOR') }}</th>
-              <th class="py-1">{{ t('MAZDA_REPORT.FILTERS.CITY') }}</th>
-              <th class="py-1 text-right">
-                {{ t('MAZDA_REPORT.ADVISORS.ORDERS_COUNT') }}
-              </th>
-              <th class="py-1 text-right">
-                {{ t('MAZDA_REPORT.PERCENT_SIGN') }}
-              </th>
-              <th class="py-1">{{ t('MAZDA_REPORT.ADVISORS.TOP_VERSION') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in report.advisor_ranking"
-              :key="row.advisor"
-              class="border-t border-n-weak"
-            >
-              <td class="py-1.5 text-n-slate-12">{{ row.advisor }}</td>
-              <td class="py-1.5 text-n-slate-11">{{ row.city }}</td>
-              <td class="py-1.5 text-right tabular-nums">
-                {{ row.orders_count }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums">
-                {{ `${row.pct}%` }}
-              </td>
-              <td class="py-1.5 text-n-slate-11">
-                {{ `${row.top_line} — ${row.top_product_name}` }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="max-h-[480px] overflow-auto">
+          <table class="w-full text-sm">
+            <thead class="sticky top-0 z-10 bg-n-solid-1">
+              <tr class="text-left text-xs uppercase text-n-slate-10">
+                <th class="py-1 px-2">
+                  {{ t('MAZDA_REPORT.FILTERS.ADVISOR') }}
+                </th>
+                <th class="py-1 px-2">{{ t('MAZDA_REPORT.FILTERS.CITY') }}</th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.ORDERS_COUNT') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.ORDERS_SHARE') }}
+                </th>
+                <th class="py-1 px-2">
+                  {{ t('MAZDA_REPORT.ADVISORS.TOP_VERSION') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in report.advisor_ranking"
+                :key="row.advisor_key"
+                class="border-t border-n-weak cursor-pointer hover:bg-n-alpha-1"
+                @click="
+                  onDrilldown({
+                    source: 'orders',
+                    dimensions: { advisor_name_normalized: row.advisor_key },
+                    title: `${t('MAZDA_REPORT.FILTERS.ADVISOR')} · ${row.advisor}`,
+                  })
+                "
+              >
+                <td class="py-1.5 px-2 text-n-slate-12">{{ row.advisor }}</td>
+                <td class="py-1.5 px-2 text-n-slate-11">{{ row.city }}</td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.orders_count }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `${row.pct}%` }}
+                </td>
+                <td class="py-1.5 px-2 text-n-slate-11">
+                  {{ row.top_product_name }}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="border-t-2 border-n-weak font-medium">
+                <td class="py-1.5 px-2 text-n-slate-12">
+                  {{ t('MAZDA_REPORT.TOTAL') }}
+                </td>
+                <td class="py-1.5 px-2" />
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ advisorRankingTotal }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `100${t('MAZDA_REPORT.PERCENT_SIGN')}` }}
+                </td>
+                <td class="py-1.5 px-2" />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
-      <div
-        class="bg-n-solid-1 border border-n-weak rounded-xl p-4 overflow-x-auto"
-      >
+      <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
         <h3 class="text-sm font-medium text-n-slate-12 mb-3">
           {{ t('MAZDA_REPORT.ADVISORS.FUNNEL') }}
         </h3>
-        <table class="w-full text-sm">
-          <thead>
-            <tr class="text-left text-xs uppercase text-n-slate-10">
-              <th class="py-1">{{ t('MAZDA_REPORT.FILTERS.ADVISOR') }}</th>
-              <th class="py-1 text-right">
-                {{ t('MAZDA_REPORT.ADVISORS.OPPORTUNITIES_COUNT') }}
-              </th>
-              <th class="py-1 text-right">
-                {{ t('MAZDA_REPORT.ADVISORS.CLOSING_RATE') }}
-              </th>
-              <th class="py-1 text-right">
-                {{ t('MAZDA_REPORT.ADVISORS.AVG_COMPLETENESS') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="row in report.advisor_funnel"
-              :key="row.advisor"
-              class="border-t border-n-weak"
-            >
-              <td class="py-1.5 text-n-slate-12">{{ row.advisor }}</td>
-              <td class="py-1.5 text-right tabular-nums">
-                {{ row.opportunities_count }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums">
-                {{ `${row.closing_rate_pct}%` }}
-              </td>
-              <td class="py-1.5 text-right tabular-nums">
-                {{ `${row.avg_opportunity_completeness}%` }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="max-h-[480px] overflow-auto">
+          <table class="w-full text-sm">
+            <thead class="sticky top-0 z-10 bg-n-solid-1">
+              <tr class="text-left text-xs uppercase text-n-slate-10">
+                <th class="py-1 px-2">
+                  {{ t('MAZDA_REPORT.FILTERS.ADVISOR') }}
+                </th>
+                <th class="py-1 px-2">{{ t('MAZDA_REPORT.FILTERS.CITY') }}</th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.OPPORTUNITIES_COUNT') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.CLOSING_RATE') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.AVG_COMPLETENESS') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.ADVISORS.AVG_ACCOUNT_COMPLETENESS') }}
+                </th>
+                <th
+                  v-for="stage in advisorFunnelStages"
+                  :key="stage"
+                  class="py-1 px-2 text-right whitespace-nowrap"
+                >
+                  {{ stage }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in report.advisor_funnel"
+                :key="row.advisor_key"
+                class="border-t border-n-weak"
+              >
+                <td
+                  class="py-1.5 px-2 text-n-slate-12 cursor-pointer hover:underline"
+                  @click="
+                    onDrilldown({
+                      source: 'opportunities',
+                      dimensions: { advisor_name_normalized: row.advisor_key },
+                      title: `${t('MAZDA_REPORT.FILTERS.ADVISOR')} · ${row.advisor}`,
+                    })
+                  "
+                >
+                  {{ row.advisor }}
+                </td>
+                <td class="py-1.5 px-2 text-n-slate-11">{{ row.city }}</td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.opportunities_count }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `${row.closing_rate_pct}%` }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `${row.avg_opportunity_completeness}%` }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `${row.avg_account_completeness}%` }}
+                </td>
+                <td
+                  v-for="stage in advisorFunnelStages"
+                  :key="stage"
+                  class="py-1.5 px-2 text-right tabular-nums"
+                  :class="
+                    row.stage_breakdown[stage] &&
+                    'cursor-pointer hover:underline'
+                  "
+                  @click="
+                    row.stage_breakdown[stage] &&
+                      onDrilldown({
+                        source: 'opportunities',
+                        dimensions: {
+                          advisor_name_normalized: row.advisor_key,
+                          stage,
+                        },
+                        title: `${row.advisor} · ${stage}`,
+                      })
+                  "
+                >
+                  {{ row.stage_breakdown[stage] }}
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="border-t-2 border-n-weak font-medium">
+                <td class="py-1.5 px-2 text-n-slate-12">
+                  {{ t('MAZDA_REPORT.TOTAL') }}
+                </td>
+                <td class="py-1.5 px-2" />
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ advisorFunnelTotals.opportunitiesCount }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ `${advisorFunnelTotals.closingRatePct}%` }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(advisorFunnelTotals.avgOpportunityCompleteness) }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(advisorFunnelTotals.avgAccountCompleteness) }}
+                </td>
+                <td
+                  v-for="(stageTotal, index) in advisorFunnelTotals.stageTotals"
+                  :key="advisorFunnelStages[index]"
+                  class="py-1.5 px-2 text-right tabular-nums"
+                >
+                  {{ stageTotal }}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
+      <!-- Oculto a pedido del usuario — no borrar, puede querer mostrarlo luego -->
       <MazdaAnomaliesTable
+        v-show="false"
         :anomalies="
           report.anomalies.filter(a => a.flag_type === 'ciudad_distinta')
         "
@@ -325,8 +690,26 @@ const fmtPct = value =>
       />
     </template>
 
-    <!-- OPORTUNIDADES -->
+    <!-- COMPARATIVA DE ASESORES -->
     <template v-else-if="activeTabIndex === 3">
+      <MazdaAdvisorComparisonTable
+        :rows="report.advisor_comparison"
+        @drilldown="onDrilldown"
+      />
+    </template>
+
+    <!-- OPORTUNIDADES -->
+    <template v-else-if="activeTabIndex === 4">
+      <MazdaOpportunitiesByMonthChart
+        :data="report.opportunities_by_month_and_type"
+      />
+      <MazdaDonutChart
+        :title="t('MAZDA_REPORT.OPPORTUNITIES.BY_LINE')"
+        :rows="report.opportunities_by_line"
+        source="opportunities"
+        column="product_line"
+        @drilldown="onDrilldown"
+      />
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.COMPLETENESS_BY_CITY')"
@@ -338,6 +721,10 @@ const fmtPct = value =>
               pct: r.avg_opportunity_completeness,
             }))
           "
+          source="opportunities"
+          column="city"
+          average-pct
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.COMPLETENESS_BY_TYPE')"
@@ -349,6 +736,10 @@ const fmtPct = value =>
               pct: r.avg_opportunity_completeness,
             }))
           "
+          source="opportunities"
+          column="opportunity_type"
+          average-pct
+          @drilldown="onDrilldown"
         />
       </div>
       <MazdaBreakdownTable
@@ -361,17 +752,27 @@ const fmtPct = value =>
             pct: r.avg_opportunity_completeness,
           }))
         "
+        source="opportunities"
+        column="product_line"
+        average-pct
+        @drilldown="onDrilldown"
       />
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.BY_STAGE')"
           :key-label="t('MAZDA_REPORT.FILTERS.STAGE')"
           :rows="report.opportunities_by_stage"
+          source="opportunities"
+          column="stage"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.BY_TEMPERATURE')"
           :key-label="t('MAZDA_REPORT.FILTERS.TEMPERATURE')"
           :rows="report.opportunities_by_temperature"
+          source="opportunities"
+          column="temperature"
+          @drilldown="onDrilldown"
         />
       </div>
       <div
@@ -379,10 +780,12 @@ const fmtPct = value =>
           {
             title: t('MAZDA_REPORT.OPPORTUNITIES.STAGE_CROSS_TYPE'),
             data: report.stage_cross_opportunity_type,
+            dimensionColumn: 'opportunity_type',
           },
           {
             title: t('MAZDA_REPORT.OPPORTUNITIES.STAGE_CROSS_ORIGIN'),
             data: report.stage_cross_origin,
+            dimensionColumn: 'source',
           },
         ]"
         :key="cross.title"
@@ -391,16 +794,23 @@ const fmtPct = value =>
         <h3 class="text-sm font-medium text-n-slate-12 mb-3">
           {{ cross.title }}
         </h3>
-        <table class="w-full text-sm">
+        <table class="text-sm border-separate border-spacing-0">
           <thead>
             <tr class="text-left text-xs uppercase text-n-slate-10">
-              <th class="py-1">{{ t('MAZDA_REPORT.FILTERS.STAGE') }}</th>
+              <th class="py-1 px-2 whitespace-nowrap">
+                {{ t('MAZDA_REPORT.FILTERS.STAGE') }}
+              </th>
               <th
                 v-for="dimension in cross.data.dimensions"
                 :key="dimension"
-                class="py-1 text-right"
+                class="py-1 px-2 text-right whitespace-nowrap"
               >
                 {{ dimension }}
+              </th>
+              <th
+                class="py-1 px-2 text-right whitespace-nowrap sticky right-0 bg-n-solid-1 shadow-[-4px_0_4px_-4px_rgba(0,0,0,0.15)]"
+              >
+                {{ t('MAZDA_REPORT.TOTAL') }}
               </th>
             </tr>
           </thead>
@@ -410,16 +820,61 @@ const fmtPct = value =>
               :key="stage"
               class="border-t border-n-weak"
             >
-              <td class="py-1.5 text-n-slate-12">{{ stage }}</td>
+              <td class="py-1.5 px-2 text-n-slate-12 whitespace-nowrap">
+                {{ stage }}
+              </td>
               <td
                 v-for="(count, dIndex) in cross.data.matrix[index]"
                 :key="dIndex"
-                class="py-1.5 text-right tabular-nums"
+                class="py-1.5 px-2 text-right tabular-nums whitespace-nowrap"
+                :class="count && 'cursor-pointer hover:underline'"
+                @click="
+                  count &&
+                    onDrilldown({
+                      source: 'opportunities',
+                      dimensions: {
+                        stage,
+                        [cross.dimensionColumn]: cross.data.dimensions[dIndex],
+                      },
+                      title: `${stage} · ${cross.data.dimensions[dIndex]}`,
+                    })
+                "
               >
                 {{ count }}
               </td>
+              <td
+                class="py-1.5 px-2 text-right tabular-nums font-medium whitespace-nowrap sticky right-0 bg-n-solid-1 shadow-[-4px_0_4px_-4px_rgba(0,0,0,0.15)]"
+              >
+                {{ cross.data.matrix[index].reduce((a, b) => a + b, 0) }}
+              </td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr class="border-t-2 border-n-weak font-medium">
+              <td class="py-1.5 px-2 text-n-slate-12 whitespace-nowrap">
+                {{ t('MAZDA_REPORT.TOTAL') }}
+              </td>
+              <td
+                v-for="(dimension, dIndex) in cross.data.dimensions"
+                :key="dimension"
+                class="py-1.5 px-2 text-right tabular-nums whitespace-nowrap"
+              >
+                {{
+                  cross.data.matrix.reduce((sum, row) => sum + row[dIndex], 0)
+                }}
+              </td>
+              <td
+                class="py-1.5 px-2 text-right tabular-nums whitespace-nowrap sticky right-0 bg-n-solid-1 shadow-[-4px_0_4px_-4px_rgba(0,0,0,0.15)]"
+              >
+                {{
+                  cross.data.matrix.reduce(
+                    (sum, row) => sum + row.reduce((a, b) => a + b, 0),
+                    0
+                  )
+                }}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       <div
@@ -444,7 +899,14 @@ const fmtPct = value =>
             <tr
               v-for="row in report.closing_rate_by_city"
               :key="row.city"
-              class="border-t border-n-weak"
+              class="border-t border-n-weak cursor-pointer hover:bg-n-alpha-1"
+              @click="
+                onDrilldown({
+                  source: 'opportunities',
+                  dimensions: { city: row.city },
+                  title: `${t('MAZDA_REPORT.FILTERS.CITY')} · ${row.city}`,
+                })
+              "
             >
               <td class="py-1.5 text-n-slate-12">{{ row.city }}</td>
               <td class="py-1.5 text-right tabular-nums">
@@ -455,6 +917,19 @@ const fmtPct = value =>
               </td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr class="border-t-2 border-n-weak font-medium">
+              <td class="py-1.5 text-n-slate-12">
+                {{ t('MAZDA_REPORT.TOTAL') }}
+              </td>
+              <td class="py-1.5 text-right tabular-nums">
+                {{ closingRateByCityTotals.opportunitiesCount }}
+              </td>
+              <td class="py-1.5 text-right tabular-nums">
+                {{ `${closingRateByCityTotals.closingRatePct}%` }}
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -462,16 +937,25 @@ const fmtPct = value =>
           :title="t('MAZDA_REPORT.OPPORTUNITIES.VEHICLE_USE')"
           :key-label="t('MAZDA_REPORT.OPPORTUNITIES.VEHICLE_USE')"
           :rows="report.opportunities_by_vehicle_use"
+          source="opportunities"
+          column="vehicle_use"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.WHO_USES')"
           :key-label="t('MAZDA_REPORT.OPPORTUNITIES.WHO_USES')"
           :rows="report.opportunities_by_who_uses_vehicle"
+          source="opportunities"
+          column="who_uses_vehicle"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.MARITAL_STATUS')"
           :key-label="t('MAZDA_REPORT.OPPORTUNITIES.MARITAL_STATUS')"
           :rows="report.opportunities_by_marital_status"
+          source="opportunities"
+          column="marital_status"
+          @drilldown="onDrilldown"
         />
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -480,18 +964,34 @@ const fmtPct = value =>
           :key-label="t('MAZDA_REPORT.OPPORTUNITIES.OCCUPATION')"
           :rows="report.opportunities_by_occupation"
           :limit="10"
+          source="opportunities"
+          column="occupation"
+          @drilldown="onDrilldown"
         />
         <MazdaBreakdownTable
           :title="t('MAZDA_REPORT.OPPORTUNITIES.MONTHLY_INCOME')"
           :key-label="t('MAZDA_REPORT.OPPORTUNITIES.MONTHLY_INCOME')"
           :rows="report.opportunities_by_monthly_income"
+          source="opportunities"
+          column="monthly_income_range"
+          @drilldown="onDrilldown"
         />
       </div>
       <MazdaBreakdownTable
         :title="t('MAZDA_REPORT.OPPORTUNITIES.QUOTING_OTHER_BRAND')"
         :key-label="t('MAZDA_REPORT.OPPORTUNITIES.QUOTING_OTHER_BRAND')"
         :rows="report.opportunities_by_quoting_other_brand"
+        source="opportunities"
+        column="quoting_other_brand"
+        @drilldown="onDrilldown"
       />
     </template>
   </div>
+
+  <MazdaDrilldownModal
+    ref="drilldownModal"
+    :title="drilldownTitle"
+    :rows="drilldownRows"
+    :is-loading="drilldownLoading"
+  />
 </template>

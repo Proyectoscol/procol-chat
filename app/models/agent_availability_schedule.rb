@@ -2,19 +2,19 @@
 #
 # Table name: agent_availability_schedules
 #
-#  id                :bigint           not null, primary key
-#  active            :boolean          default(TRUE), not null
-#  currently_locked  :boolean          default(FALSE), not null
-#  end_time          :time             not null
-#  ends_on           :date             not null
-#  start_time        :time             not null
-#  starts_on         :date             not null
-#  weekdays          :integer          default([1, 2, 3, 4, 5]), not null, is an Array
-#  created_at        :datetime         not null
-#  updated_at        :datetime         not null
-#  account_id        :bigint           not null
-#  created_by_id     :bigint
-#  user_id           :bigint           not null
+#  id               :bigint           not null, primary key
+#  active           :boolean          default(TRUE), not null
+#  currently_locked :boolean          default(FALSE), not null
+#  end_time         :time             not null
+#  ends_on          :date             not null
+#  start_time       :time             not null
+#  starts_on        :date             not null
+#  weekdays         :integer          default([1, 2, 3, 4, 5]), not null, is an Array
+#  created_at       :datetime         not null
+#  updated_at       :datetime         not null
+#  account_id       :bigint           not null
+#  created_by_id    :bigint
+#  user_id          :bigint           not null
 #
 # Indexes
 #
@@ -22,6 +22,12 @@
 #  index_agent_availability_schedules_on_created_by_id       (created_by_id)
 #  index_agent_availability_schedules_on_user_id             (user_id)
 #  index_agent_availability_schedules_on_user_id_and_active  (user_id,active)
+#
+# Foreign Keys
+#
+#  fk_rails_...  (account_id => accounts.id) ON DELETE => cascade
+#  fk_rails_...  (created_by_id => users.id) ON DELETE => nullify
+#  fk_rails_...  (user_id => users.id) ON DELETE => cascade
 #
 
 class AgentAvailabilitySchedule < ApplicationRecord

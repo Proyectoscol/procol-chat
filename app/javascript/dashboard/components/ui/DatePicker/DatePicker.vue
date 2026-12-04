@@ -42,7 +42,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['dateRangeChanged', 'close']);
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const dateRange = defineModel('dateRange', {
   type: Array,
@@ -101,7 +101,7 @@ const canNavigateNext = computed(() => {
 const navigationLabel = computed(() => {
   const range = selectedRange.value;
   if (range === DATE_RANGE_TYPES.MONTH_TO_DATE) {
-    return new Intl.DateTimeFormat(navigator.language, {
+    return new Intl.DateTimeFormat(locale.value || 'en', {
       month: 'long',
     }).format(selectedStartDate.value);
   }
@@ -110,7 +110,7 @@ const navigationLabel = computed(() => {
     const isCurrentWeek =
       selectedStartDate.value.getTime() === currentWeekRange.start.getTime();
     if (isCurrentWeek) return null;
-    const weekNumber = getWeek(selectedStartDate.value, { weekStartsOn: 1 });
+    const weekNumber = getWeek(selectedStartDate.value, { weekStartsOn: 0 });
     return t('DATE_PICKER.WEEK_NUMBER', { weekNumber });
   }
   return null;
@@ -164,7 +164,7 @@ watch(
           monthOffset.value = differenceInCalendarWeeks(
             newDateRange[0],
             current.start,
-            { weekStartsOn: 1 }
+            { weekStartsOn: 0 }
           );
         } else {
           monthOffset.value = differenceInCalendarMonths(

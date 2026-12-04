@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { dateRanges } from '../helpers/DatePickerHelper';
-import { format, isSameYear, isValid } from 'date-fns';
+import { isSameYear, isValid } from 'date-fns';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 
@@ -28,23 +29,45 @@ const props = defineProps({
 
 const emit = defineEmits(['open', 'navigateMonth']);
 
+const { t, locale } = useI18n();
+
+// Intl formatea mes/día en el orden correcto para cada idioma (ej. "1 dic"
+// en vez de forzar el orden "MMM d" que solo es natural en inglés).
+const shortDateFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(locale.value || 'en', {
+      day: 'numeric',
+      month: 'short',
+    })
+);
+const shortDateWithYearFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat(locale.value || 'en', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+);
+
 const formatDateRange = computed(() => {
   const startDate = props.selectedStartDate;
   const endDate = props.selectedEndDate;
 
   if (!isValid(startDate) || !isValid(endDate)) {
-    return 'Select a date range';
+    return t('DATE_PICKER.SELECT_RANGE');
   }
 
   const crossesYears = !isSameYear(startDate, endDate);
 
   // Always show years when crossing year boundaries
-  if (crossesYears) {
-    return `${format(startDate, 'MMM d, yyyy')} - ${format(endDate, 'MMM d, yyyy')}`;
-  }
+  const startLabel = crossesYears
+    ? shortDateWithYearFormatter.value.format(startDate)
+    : shortDateFormatter.value.format(startDate);
 
   // For same year, always show the year for clarity
-  return `${format(startDate, 'MMM d')} - ${format(endDate, 'MMM d, yyyy')}`;
+  const endLabel = shortDateWithYearFormatter.value.format(endDate);
+
+  return `${startLabel} - ${endLabel}`;
 });
 
 const activeDateRange = computed(
@@ -58,25 +81,9 @@ const openDatePicker = () => {
 
 <template>
   <div class="inline-flex items-center gap-1">
-    <button
-      class="inline-flex relative items-center rounded-lg gap-2 py-1.5 px-3 h-8 bg-n-alpha-2 hover:bg-n-alpha-1 active:bg-n-alpha-1 flex-shrink-0"
-      @click="openDatePicker"
-    >
-      <Icon
-        icon="i-lucide-calendar-range"
-        class="text-n-slate-11 size-3.5 flex-shrink-0"
-      />
-      <span class="text-sm font-medium text-n-slate-12 truncate">
-        {{ navigationLabel || $t(activeDateRange) }}
-      </span>
-      <span class="text-sm font-medium text-n-slate-11 truncate">
-        {{ formatDateRange }}
-      </span>
-      <Icon
-        icon="i-lucide-chevron-down"
-        class="text-n-slate-12 size-4 flex-shrink-0"
-      />
-    </button>
+    <!-- Antes de la caja de fecha: así el usuario puede dar clic repetido en el
+    mismo lugar al barrer varios periodos, sin que la flecha se desplace cuando
+    el ancho de la caja cambia (meses con nombres/rangos de distinto largo). -->
     <NextButton
       v-if="showMonthNavigation"
       v-tooltip.top="$t('DATE_PICKER.PREVIOUS_PERIOD')"
@@ -98,5 +105,24 @@ const openDatePicker = () => {
       :disabled="!canNavigateNext"
       @click="emit('navigateMonth', 'next')"
     />
+    <button
+      class="inline-flex relative items-center rounded-lg gap-2 py-1.5 px-3 h-8 bg-n-alpha-2 hover:bg-n-alpha-1 active:bg-n-alpha-1 flex-shrink-0"
+      @click="openDatePicker"
+    >
+      <Icon
+        icon="i-lucide-calendar-range"
+        class="text-n-slate-11 size-3.5 flex-shrink-0"
+      />
+      <span class="text-sm font-medium text-n-slate-12 truncate">
+        {{ navigationLabel || $t(activeDateRange) }}
+      </span>
+      <span class="text-sm font-medium text-n-slate-11 truncate">
+        {{ formatDateRange }}
+      </span>
+      <Icon
+        icon="i-lucide-chevron-down"
+        class="text-n-slate-12 size-4 flex-shrink-0"
+      />
+    </button>
   </div>
 </template>

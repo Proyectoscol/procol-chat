@@ -676,6 +676,7 @@
     "DESCRIPTION": "Pedidos, oportunidades y completitud de leads importados desde Salesforce.",
     "FETCH_ERROR": "No se pudo cargar el reporte.",
     "EMPTY_STATE": "Sin datos para el rango/filtros seleccionados.",
+    "TOTAL": "Total",
     "NO_DATA": "(sin dato)",
     "COUNT_SIGN": "#",
     "PERCENT_SIGN": "%",
@@ -683,9 +684,12 @@
       "SUMMARY": "Resumen",
       "ORDERS": "Pedidos",
       "ADVISORS": "Asesores",
+      "ADVISOR_COMPARISON": "Comparativa de asesores",
       "OPPORTUNITIES": "Oportunidades y Completitud"
     },
     "FILTERS": {
+      "DATE_RANGE": "Rango de fechas",
+      "COMPARE": "Comparación",
       "CITY": "Ciudad",
       "ADVISOR": "Asesor",
       "LINE": "Línea",
@@ -696,13 +700,17 @@
       "TEMPERATURE": "Temperatura",
       "COMPARE_NONE": "Sin comparación",
       "COMPARE_PREVIOUS": "Periodo anterior equivalente",
-      "COMPARE_YEAR": "Mismo periodo, año anterior"
+      "COMPARE_YEAR": "Mismo periodo, año anterior",
+      "CLEAR_ALL": "Limpiar filtros"
     },
     "UPLOAD": {
-      "ORDERS": "Cargar pedidos.xlsx",
-      "OPPORTUNITIES": "Cargar completitud.xlsx",
-      "SUCCESS": "Archivo recibido, procesando en segundo plano.",
-      "ERROR": "No se pudo cargar el archivo."
+      "LABEL": "Cargar Excel",
+      "ORDERS": "Pedidos",
+      "OPPORTUNITIES": "Completitud",
+      "SUCCESS": "Archivo recibido, procesando en segundo plano...",
+      "DONE": "{type} actualizado: {inserted} nuevos, {updated} actualizados.",
+      "ERROR": "No se pudo cargar el archivo.",
+      "TIMEOUT": "La carga está tardando más de lo normal — revisa en unos minutos."
     },
     "SUMMARY": {
       "ORDERS": "Pedidos (rango)",
@@ -732,8 +740,11 @@
       "EMPTY": "Sin casos atípicos detectados."
     },
     "ORDERS": {
+      "OPPORTUNITIES_VS_ORDERS": "Oportunidades vs. Pedidos",
+      "BY_STATUS": "Pedidos por estado",
+      "STATUS": "Estado",
       "BY_CITY": "Participación por ciudad / sucursal",
-      "BY_VERSION": "Vehículo estrella — ranking de versiones",
+      "BY_VERSION": "Vehículo estrella · ranking de versiones",
       "BY_LINE": "Participación por línea (modelo)",
       "BY_COLOR": "Color más pedido",
       "COLOR": "Color",
@@ -742,20 +753,36 @@
       "TRADE_IN": "Pedidos con retoma de vehículo",
       "BY_BANK": "Banco financiador",
       "BANK": "Banco",
-      "COMMERCIAL_ACTIONS": "Acciones comerciales aplicadas",
       "CAMPAIGN_ORIGIN": "Origen de campaña",
       "SOAT": "Aseguradora SOAT",
       "POLICY": "Aseguradora póliza todo riesgo",
-      "DELIVERY_DURATION": "Duración registrada de la entrega"
+      "DELIVERY_DURATION": "Duración registrada de la entrega",
+      "INVOICED_BY_LINE": "Facturación al público por línea",
+      "DELIVERED_BY_LINE": "Vehículos entregados por línea",
+      "INVOICED_BY_ADVISOR": "Facturación al público por asesor",
+      "DELIVERED_BY_ADVISOR": "Vehículos entregados por asesor"
     },
     "ADVISORS": {
       "RANKING": "Ranking de asesores comerciales",
       "ORDERS_COUNT": "Pedidos",
+      "ORDERS_SHARE": "Participación pedidos",
       "TOP_VERSION": "Versión estrella",
       "FUNNEL": "Completitud y tasa de cierre por asesor",
       "OPPORTUNITIES_COUNT": "Oportunidades",
       "CLOSING_RATE": "Tasa de cierre",
-      "AVG_COMPLETENESS": "Completitud prom."
+      "AVG_COMPLETENESS": "Completitud prom.",
+      "AVG_ACCOUNT_COMPLETENESS": "Completitud cuenta prom.",
+      "LINE_CHART_TITLE": "Pedidos por asesor y línea",
+      "LINE_CHART_HINT": "Clic en un segmento para ver el detalle. Scroll horizontal si no caben todos los asesores."
+    },
+    "ADVISOR_COMPARISON": {
+      "TITLE": "Comparativa de asesores · oportunidades, pedidos y estado"
+    },
+    "DRILLDOWN": {
+      "DESCRIPTION": "{count} registros del Excel detrás de este dato. Clic en una columna para ordenar.",
+      "EMPTY": "No hay registros para este detalle.",
+      "ERROR": "No se pudo cargar el detalle.",
+      "EXPORT": "Exportar a Excel"
     },
     "OPPORTUNITIES": {
       "COMPLETENESS_BY_CITY": "Completitud por ciudad",
@@ -771,7 +798,11 @@
       "MARITAL_STATUS": "Estado civil",
       "OCCUPATION": "Ocupación (top)",
       "MONTHLY_INCOME": "Ingresos mensuales declarados",
-      "QUOTING_OTHER_BRAND": "¿Está cotizando otra marca?"
+      "QUOTING_OTHER_BRAND": "¿Está cotizando otra marca?",
+      "BY_LINE": "Oportunidades por línea",
+      "BY_MONTH_AND_TYPE": "Oportunidades creadas por mes y tipo",
+      "MONTHLY_CUMULATIVE_TITLE": "Oportunidades acumuladas",
+      "MONTHLY_CUMULATIVE": "Acumulado"
     }
   }
 }

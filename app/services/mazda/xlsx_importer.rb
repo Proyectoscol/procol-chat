@@ -1,5 +1,3 @@
-require 'roo'
-
 # Base class for the Mazda pedidos/completitud Salesforce export importers.
 # Subclasses define REQUIRED_COLUMNS, the Salesforce id column, and how to
 # map a row's headers/values into model attributes (see SPEC.md).
@@ -42,14 +40,7 @@ class Mazda::XlsxImporter
   attr_reader :batch, :account
 
   def sheet
-    @sheet ||= begin
-      tmp = Tempfile.new(['mazda_import', File.extname(batch.original_filename).presence || '.xlsx'], binmode: true)
-      tmp.write(batch.source_file.download)
-      tmp.rewind
-      xlsx = Roo::Spreadsheet.open(tmp.path)
-      xlsx.default_sheet = xlsx.sheets.first
-      xlsx
-    end
+    @sheet ||= Mazda::SpreadsheetFile.open(filename: batch.original_filename, content: batch.source_file.download)
   end
 
   def validate_required_columns!(headers)
@@ -84,8 +75,14 @@ class Mazda::XlsxImporter
     branch[/\(([^)]+)\)/, 1] || branch
   end
 
+  # Texto tipo "6/11/2026" (de los exports HTML) es ambiguo día/mes para
+  # Date.parse (asume mes/día al estilo EEUU) — se fuerza día/mes/año
+  # explícito antes de caer a la interpretación genérica.
+  DATE_SLASH_FORMAT = %r{\A(\d{1,2})/(\d{1,2})/(\d{4})\z}
+
   def parse_date(value)
     return nil if value.blank?
+    return Date.strptime(value, '%d/%m/%Y') if value.is_a?(String) && value.match?(DATE_SLASH_FORMAT)
     return value.to_date if value.respond_to?(:to_date)
 
     Date.parse(value.to_s)
@@ -93,11 +90,24 @@ class Mazda::XlsxImporter
     nil
   end
 
+  # El export HTML trae montos en formato colombiano ("45.000.000" o
+  # "45.000.000,50"), el xlsx real trae Float ya parseado — hay que
+  # distinguir "." como separador de miles de "." como decimal.
   def parse_decimal(value)
     return nil if value.blank?
     return value.to_d if value.is_a?(Numeric)
 
-    value.to_s.gsub(/[^\d.,-]/, '').tr(',', '.').to_d
+    str = value.to_s.strip.gsub(/[^\d.,-]/, '')
+    str = if str.include?('.') && str.include?(',')
+            str.delete('.').tr(',', '.')
+          elsif str.count('.') > 1
+            str.delete('.')
+          elsif str.count(',') > 1
+            str.delete(',')
+          else
+            str.tr(',', '.')
+          end
+    str.to_d
   rescue ArgumentError
     nil
   end

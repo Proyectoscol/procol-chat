@@ -20,6 +20,7 @@ class Mazda::ProcessImportBatchJob < ApplicationJob
     case batch.file_type
     when 'pedidos' then Mazda::OrdersImporter
     when 'completitud' then Mazda::OpportunitiesImporter
+    when 'facturas' then Mazda::InvoicesImporter
     else
       raise ArgumentError, "unknown mazda import file_type: #{batch.file_type}"
     end

@@ -14,17 +14,25 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       orders_by_line_and_version: builder.orders_breakdown_by_line_and_version,
       orders_by_color: builder.orders_breakdown(:color),
       orders_by_bank: builder.orders_breakdown(:bank),
-      orders_by_commercial_action: builder.orders_breakdown(:commercial_actions),
       orders_by_campaign_origin: builder.orders_breakdown(:campaign_origin),
       orders_by_soat_insurer: builder.orders_breakdown(:soat_insurer),
       orders_by_policy_insurer: builder.orders_breakdown(:policy_insurer),
       orders_by_delivery_duration: builder.orders_breakdown(:delivery_duration),
+      orders_by_status: builder.orders_by_status,
       credit_and_trade_in: builder.credit_and_trade_in_stats,
       advisor_ranking: builder.advisor_ranking,
+      advisor_line_breakdown: builder.advisor_line_breakdown,
+      invoiced_advisor_line_breakdown: builder.invoiced_advisor_line_breakdown,
+      delivered_advisor_line_breakdown: builder.advisor_line_breakdown(scope: :delivered),
+      invoiced_orders_by_line: builder.invoiced_orders_by_line,
+      delivered_orders_by_line: builder.delivered_orders_by_line,
       advisor_funnel: builder.advisor_funnel,
+      advisor_comparison: builder.advisor_comparison,
       completeness_by_city: builder.opportunities_completeness_by(:city),
       completeness_by_opportunity_type: builder.opportunities_completeness_by(:opportunity_type),
       completeness_by_product_line: builder.opportunities_completeness_by(:product_line),
+      opportunities_by_line: builder.opportunities_breakdown(:product_line),
+      opportunities_by_month_and_type: builder.opportunities_by_month_and_type,
       opportunities_by_stage: builder.opportunities_breakdown(:stage),
       opportunities_by_temperature: builder.opportunities_breakdown(:temperature),
       opportunities_by_quoting_other_brand: builder.opportunities_breakdown(:quoting_other_brand),
@@ -32,14 +40,27 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       opportunities_by_who_uses_vehicle: builder.opportunities_breakdown(:who_uses_vehicle),
       opportunities_by_marital_status: builder.opportunities_breakdown(:marital_status),
       opportunities_by_occupation: builder.opportunities_breakdown(:occupation),
-      opportunities_by_monthly_income: builder.opportunities_breakdown(:monthly_income),
+      opportunities_by_monthly_income: builder.opportunities_by_monthly_income_range,
       stage_cross_opportunity_type: builder.stage_cross(:opportunity_type),
       stage_cross_origin: builder.stage_cross(:source),
       closing_rate_by_city: builder.closing_rate_by_city
     }
   end
 
+  def drilldown
+    builder = Mazda::ReportBuilder.new(Current.account, report_params)
+    render json: builder.drilldown(
+      source: params[:source], dimensions: drilldown_dimensions, scope: params[:scope] || 'all'
+    )
+  rescue ArgumentError => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  end
+
   private
+
+  def drilldown_dimensions
+    params.permit(dimensions: {}).to_h[:dimensions] || {}
+  end
 
   def anomalies_json(flags)
     flags.map do |flag|
@@ -54,7 +75,7 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
   def report_params
     params.permit(
       :since, :until, :compare,
-      city: [], advisor: [], line: [], product: [], opportunity_type: [], origin: [], stage: [], temperature: []
+      city: [], advisor: [], line: [], product: [], opportunity_type: [], origin: [], stage: [], temperature: [], status: []
     ).to_h.symbolize_keys
   end
 end

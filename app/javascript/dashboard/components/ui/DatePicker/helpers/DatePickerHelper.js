@@ -17,16 +17,18 @@ import {
   endOfMonth,
   isSameDay,
   isWithinInterval,
+  startOfYear,
 } from 'date-fns';
 
 // Constants for calendar and date ranges
+// La semana en Colombia inicia el domingo.
 export const calendarWeeks = [
-  { id: 1, label: 'M' },
-  { id: 2, label: 'T' },
-  { id: 3, label: 'W' },
-  { id: 4, label: 'T' },
-  { id: 5, label: 'F' },
-  { id: 6, label: 'S' },
+  { id: 1, label: 'D' },
+  { id: 2, label: 'L' },
+  { id: 3, label: 'M' },
+  { id: 4, label: 'M' },
+  { id: 5, label: 'J' },
+  { id: 6, label: 'V' },
   { id: 7, label: 'S' },
 ];
 
@@ -53,6 +55,15 @@ export const dateRanges = [
     value: 'monthToDate',
   },
   {
+    label: 'DATE_PICKER.DATE_RANGE_OPTIONS.LAST_MONTH',
+    value: 'lastMonth',
+    separator: true,
+  },
+  {
+    label: 'DATE_PICKER.DATE_RANGE_OPTIONS.THIS_YEAR',
+    value: 'thisYear',
+  },
+  {
     label: 'DATE_PICKER.DATE_RANGE_OPTIONS.CUSTOM_RANGE',
     value: 'custom',
     separator: true,
@@ -67,6 +78,8 @@ export const DATE_RANGE_TYPES = {
   LAST_YEAR: 'lastYear',
   THIS_WEEK: 'thisWeek',
   MONTH_TO_DATE: 'monthToDate',
+  LAST_MONTH: 'lastMonth',
+  THIS_YEAR: 'thisYear',
   CUSTOM_RANGE: 'custom',
 };
 
@@ -81,8 +94,11 @@ export const CALENDAR_PERIODS = {
   YEAR: 'year',
 };
 
+const WEEK_START = 0; // Domingo (Colombia)
+
 // Utility functions for date operations
-export const monthName = currentDate => format(currentDate, 'MMMM');
+export const monthName = (currentDate, locale = 'en') =>
+  new Intl.DateTimeFormat(locale, { month: 'long' }).format(currentDate);
 export const yearName = currentDate => format(currentDate, 'yyyy');
 
 export const getIntlDateFormatForLocale = () => {
@@ -105,7 +121,7 @@ export const chunk = (array, size) =>
     array.slice(index * size, index * size + size)
   );
 
-export const getWeeksForMonth = (date, weekStartsOn = 1) => {
+export const getWeeksForMonth = (date, weekStartsOn = 0) => {
   const startOfTheMonth = startOfMonth(date);
   const startOfTheFirstWeek = startOfWeek(startOfTheMonth, { weekStartsOn });
   const endOfTheLastWeek = addDays(startOfTheFirstWeek, 41); // Covering six weeks to fill the calendar
@@ -229,11 +245,19 @@ export const getActiveDateRange = (range, currentDate) => {
       end: endOfDay(currentDate),
     }),
     thisWeek: () => ({
-      start: startOfDay(startOfWeek(currentDate, { weekStartsOn: 1 })),
+      start: startOfDay(startOfWeek(currentDate, { weekStartsOn: WEEK_START })),
       end: endOfDay(currentDate),
     }),
     monthToDate: () => ({
       start: startOfDay(startOfMonth(currentDate)),
+      end: endOfDay(currentDate),
+    }),
+    lastMonth: () => ({
+      start: startOfDay(startOfMonth(subMonths(currentDate, 1))),
+      end: endOfDay(endOfMonth(subMonths(currentDate, 1))),
+    }),
+    thisYear: () => ({
+      start: startOfDay(startOfYear(currentDate)),
       end: endOfDay(currentDate),
     }),
     custom: () => ({ start: currentDate, end: currentDate }),
@@ -247,8 +271,6 @@ export const getActiveDateRange = (range, currentDate) => {
 export const isNavigableRange = rangeType =>
   rangeType === DATE_RANGE_TYPES.MONTH_TO_DATE ||
   rangeType === DATE_RANGE_TYPES.THIS_WEEK;
-
-const WEEK_START = 1; // Monday
 
 const getWeekRangeAtOffset = (offset, currentDate) => {
   if (offset === 0) {
