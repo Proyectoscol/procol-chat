@@ -49,12 +49,22 @@ class Mazda::InvoicesImporter < Mazda::XlsxImporter
   # "Fecha de compra" trae hora ("27/11/2026 12:03 PM"), a diferencia de
   # Pedidos/Oportunidades que solo traen fecha — es la fecha real de
   # facturación, la que debe reemplazar el proxy closing_date del pedido.
+  #
+  # Time.zone.strptime (NO DateTime.strptime): DateTime.strptime interpreta
+  # la hora como UTC al no traer offset explícito en el string de
+  # Salesforce — al guardarla en una columna datetime y releerla en la
+  # zona horaria de la cuenta (America/Bogota, UTC-5), cada factura se
+  # corría 5 horas hacia atrás y caía en el día anterior (ej. "1/11/2026"
+  # terminaba guardado como "31/10/2026 19:00"). Esto rompía cualquier
+  # filtro por mes/día exacto de purchase_date — detectado porque el
+  # dashboard no mostraba ninguna factura filtrando "solo noviembre"
+  # aunque sí había facturas reales ese mes.
   def parse_datetime(value)
     return nil if value.blank?
     return value if value.is_a?(Time) || value.is_a?(DateTime)
 
-    DateTime.strptime(value, '%d/%m/%Y %I:%M %p')
+    Time.zone.strptime(value, '%d/%m/%Y %I:%M %p')
   rescue ArgumentError
-    parse_date(value)&.to_datetime
+    parse_date(value)&.in_time_zone(Time.zone)
   end
 end

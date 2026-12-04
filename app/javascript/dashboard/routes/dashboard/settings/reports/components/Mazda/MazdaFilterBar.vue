@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { format, startOfMonth } from 'date-fns';
+import { format, startOfYear } from 'date-fns';
 import WootDatePicker from 'dashboard/components/ui/DatePicker/DatePicker.vue';
 import { DATE_RANGE_TYPES } from 'dashboard/components/ui/DatePicker/helpers/DatePickerHelper';
 import MultiSelect from 'dashboard/components-next/filter/inputs/MultiSelect.vue';
@@ -21,8 +21,13 @@ const emit = defineEmits(['change']);
 
 const { t } = useI18n();
 
-const customDateRange = ref([startOfMonth(new Date()), new Date()]);
-const selectedDateRange = ref(DATE_RANGE_TYPES.MONTH_TO_DATE);
+// Default año-a-la-fecha (1-enero del año actual -> hoy), igual que el
+// programa de escritorio colautos-mazda-sync — los datos reales (Pedidos/
+// Facturas/Oportunidades) llegan distribuidos a lo largo de todo el año,
+// no solo en el mes en curso, y el default anterior (mes a la fecha) dejaba
+// paneles enteros (ej. Facturación al público) vacíos la mayoría del año.
+const customDateRange = ref([startOfYear(new Date()), new Date()]);
+const selectedDateRange = ref(DATE_RANGE_TYPES.THIS_YEAR);
 const selectedCompare = ref(null);
 
 const COMPARE_OPTIONS = [
