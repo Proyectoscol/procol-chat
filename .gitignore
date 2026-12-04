@@ -106,3 +106,9 @@ CLAUDE.local.md
 local/
 Procfile.worktree
 .gstack/
+
+# Capturas de red de Salesforce (F12 -> Network) usadas para mapear
+# informes del scraper colautos-mazda-sync — contienen cookies de sesión
+# vivas y datos personales reales de clientes (cédulas, celulares,
+# correos, fechas de nacimiento). Nunca deben llegar a este repo público.
+espacio-trabajo/
