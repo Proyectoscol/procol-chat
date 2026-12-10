@@ -571,7 +571,21 @@ class Mazda::ReportBuilder
   def filtered_invoices(range = date_range)
     relation = account.mazda_invoices
     relation = relation.where(purchase_date: range.first.beginning_of_day..range.last.end_of_day) if range.present?
-    apply_filters(relation, INVOICE_FILTER_COLUMNS)
+    relation = apply_filters(relation, INVOICE_FILTER_COLUMNS)
+    apply_invoice_city_filter(relation)
+  end
+
+  # mazda_invoices no tiene columna city (a diferencia de mazda_orders/
+  # mazda_opportunities) — el filtro de ciudad se quedaba sin aplicar aquí
+  # y "Facturación al público por asesor" mostraba asesores de TODAS las
+  # ciudades aunque se filtrara por una sola. La ciudad real vive dentro de
+  # "branch" ("Colautos (Armenia)"), igual que "sucursal" en los snapshots
+  # (ver city_matches?), así que se matchea igual: substring, no igualdad.
+  def apply_invoice_city_filter(relation)
+    cities = Array(params[:city]).reject(&:blank?)
+    return relation if cities.blank?
+
+    relation.where(cities.map { 'branch ILIKE ?' }.join(' OR '), *cities.map { |city| "%#{city}%" })
   end
 
   def apply_filters(relation, filter_columns)
