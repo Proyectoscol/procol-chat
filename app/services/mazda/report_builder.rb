@@ -9,8 +9,13 @@ class Mazda::ReportBuilder
   ORDER_FILTER_COLUMNS = {
     city: :city, advisor: :advisor_name_normalized, line: :line, product: :product_name, status: :status
   }.freeze
+  # line filtra por product_line: mismo espacio de valores que mazda_orders.line
+  # (verificado: los 9 valores son idénticos) — sin esto, el filtro global de
+  # "Línea" no tenía ningún efecto sobre todo el bloque de Oportunidades
+  # (embudo, etapas, completitud, cierre por ciudad, etc.), aunque la UI
+  # mostraba el filtro activo como si aplicara en todas partes.
   OPPORTUNITY_FILTER_COLUMNS = {
-    city: :city, advisor: :advisor_name_normalized, opportunity_type: :opportunity_type,
+    city: :city, advisor: :advisor_name_normalized, line: :product_line, opportunity_type: :opportunity_type,
     origin: :source, stage: :stage, temperature: :temperature
   }.freeze
 
@@ -213,7 +218,7 @@ class Mazda::ReportBuilder
     invoices = filtered_invoices.where.not(advisor_name_normalized: nil)
     sums = invoices.group(:advisor_name_normalized, :line).sum(:public_sale_count)
     totals_by_advisor = sums.group_by { |(advisor, _line), _sum| advisor }
-                             .transform_values { |rows| rows.sum { |_k, sum| sum } }
+                            .transform_values { |rows| rows.sum { |_k, sum| sum } }
     advisor_keys = totals_by_advisor.sort_by { |_key, total| -total }.map(&:first)
     lines = ordered_lines(invoices)
 
@@ -489,7 +494,7 @@ class Mazda::ReportBuilder
   def live_run_at
     account.mazda_report_snapshots
            .where(report_key: %w[msi_nps backlog_x_linea_y_sucursal pedidos_pendientes_confirmar
-                                  acumulado_oportunidades_3_meses acumulado_facturacion_3_meses])
+                                 acumulado_oportunidades_3_meses acumulado_facturacion_3_meses])
            .maximum(:run_at)
   end
 
@@ -572,7 +577,21 @@ class Mazda::ReportBuilder
     relation = account.mazda_invoices
     relation = relation.where(purchase_date: range.first.beginning_of_day..range.last.end_of_day) if range.present?
     relation = apply_filters(relation, INVOICE_FILTER_COLUMNS)
-    apply_invoice_city_filter(relation)
+    relation = apply_invoice_city_filter(relation)
+    apply_invoice_version_filter(relation)
+  end
+
+  # mazda_invoices no tiene product_name, solo version_code (código SAP
+  # crudo) — igual que mazda_orders (ver product_name_to_version_codes),
+  # así que el filtro de "Versión" se traduce al mismo código antes de
+  # filtrar. Antes de este fix, el filtro de Versión no tenía ningún efecto
+  # sobre "Facturación al público".
+  def apply_invoice_version_filter(relation)
+    products = Array(params[:product]).reject(&:blank?)
+    return relation if products.blank?
+
+    codes = products.flat_map { |product| product_name_to_version_codes[product] || [] }
+    relation.where(version_code: codes)
   end
 
   # mazda_invoices no tiene columna city (a diferencia de mazda_orders/
@@ -692,21 +711,33 @@ class Mazda::ReportBuilder
     values.include?(linea)
   end
 
-  # El filtro manda el nombre descriptivo completo (product_name); el
-  # snapshot trae el código SAP crudo — se traduce con VERSION_SAP_NAMES y
-  # se compara de forma tolerante a puntuación/espacios (la lista de
-  # precios y los exports de Salesforce no siempre escriben el nombre
-  # idéntico, ej. "2.5L" vs "2.5").
+  # El filtro manda el nombre descriptivo completo (product_name, el mismo
+  # que ve el usuario en el dropdown); el snapshot trae el código SAP crudo
+  # — se compara por código, no por texto. ANTES comparaba el nombre contra
+  # VERSION_SAP_NAMES normalizando puntuación/espacios, pero esa lista
+  # (tomada a mano de la lista de precios oficial) no coincide en el orden
+  # de palabras con el product_name real que exporta Salesforce para la
+  # mayoría de versiones (verificado: solo 3 de 32 modelos reales
+  # coincidían tras normalizar) — el filtro de Versión quedaba vacío en
+  # silencio para casi cualquier selección real. product_name_to_version_codes
+  # usa el cruce real y confirmado 1:1 de mazda_orders en vez de adivinar.
   def version_matches?(version_code)
     values = Array(params[:product]).reject(&:blank?)
     return true if values.blank? || version_code.blank?
 
-    descriptive = VERSION_SAP_NAMES[version_code] || version_code
-    values.any? { |value| normalize_for_loose_compare(value) == normalize_for_loose_compare(descriptive) }
+    codes = values.flat_map { |value| product_name_to_version_codes[value] || [] }
+    codes.include?(version_code)
   end
 
-  def normalize_for_loose_compare(text)
-    text.to_s.upcase.gsub(/[^A-Z0-9]+/, ' ').squeeze(' ').strip
+  # product_name -> [version_code] real, visto en mazda_orders — 1:1 en la
+  # práctica, usado para traducir el filtro de "Versión" (que manda
+  # product_name) al código SAP crudo que usan mazda_invoices.version_code
+  # y los snapshots en vivo.
+  def product_name_to_version_codes
+    @product_name_to_version_codes ||= account.mazda_orders.where.not(product_name: nil).where.not(version_code: nil)
+                                              .distinct.pluck(:product_name, :version_code)
+                                              .group_by(&:first)
+                                              .transform_values { |rows| rows.map(&:last) }
   end
 
   # {key, count, pct} por día del mes — misma forma que group_count, para
