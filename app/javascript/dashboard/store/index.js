@@ -4,6 +4,7 @@ import accounts from './modules/accounts';
 import agentAvailabilitySchedules from './modules/agentAvailabilitySchedules';
 import agentBots from './modules/agentBots';
 import agentCapacityPolicies from './modules/agentCapacityPolicies';
+import agentSubstitutes from './modules/agentSubstitutes';
 import agents from './modules/agents';
 import assignmentPolicies from './modules/assignmentPolicies';
 import articles from './modules/helpCenterArticles';
@@ -72,6 +73,7 @@ export default createStore({
     agentAvailabilitySchedules,
     agentBots,
     agentCapacityPolicies,
+    agentSubstitutes,
     agents,
     assignmentPolicies,
     articles,

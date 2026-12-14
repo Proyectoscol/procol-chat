@@ -63,6 +63,7 @@ Rails.application.routes.draw do
             delete :avatar, on: :member
           end
           resources :agent_availability_schedules, only: [:index, :create, :update, :destroy]
+          resources :agent_substitutes, only: [:index, :create, :update, :destroy]
           namespace :mazda do
             resources :import_batches, only: [:index, :create, :show]
             resources :report_snapshots, only: [:create]

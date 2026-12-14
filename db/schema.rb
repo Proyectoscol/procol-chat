@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_04_230000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -196,6 +196,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_230000) do
     t.index ["document_ids"], name: "index_agent_sessions_on_document_ids", using: :gin
     t.index ["used_faq_ids"], name: "index_agent_sessions_on_used_faq_ids", using: :gin
     t.index ["user_id"], name: "index_agent_sessions_on_user_id"
+  end
+
+  create_table "agent_substitutes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "substitute_user_id", null: false
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "user_id"], name: "index_agent_substitutes_on_account_id_and_user_id", unique: true
+    t.index ["account_id"], name: "index_agent_substitutes_on_account_id"
+    t.index ["created_by_id"], name: "index_agent_substitutes_on_created_by_id"
+    t.index ["substitute_user_id"], name: "index_agent_substitutes_on_substitute_user_id"
+    t.index ["user_id"], name: "index_agent_substitutes_on_user_id"
   end
 
   create_table "applied_slas", force: :cascade do |t|
@@ -2667,6 +2681,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_04_230000) do
   add_foreign_key "agent_availability_schedules", "accounts", on_delete: :cascade
   add_foreign_key "agent_availability_schedules", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "agent_availability_schedules", "users", on_delete: :cascade
+  add_foreign_key "agent_substitutes", "accounts", on_delete: :cascade
+  add_foreign_key "agent_substitutes", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "agent_substitutes", "users", column: "substitute_user_id", on_delete: :cascade
+  add_foreign_key "agent_substitutes", "users", on_delete: :cascade
   add_foreign_key "auditoria_advisor_daily_summaries", "accounts"
   add_foreign_key "auditoria_advisor_daily_summaries", "users"
   add_foreign_key "auditoria_ai_field_configs", "accounts", on_delete: :cascade

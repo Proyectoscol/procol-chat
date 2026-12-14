@@ -1145,7 +1145,8 @@
     "STATUS_UPDATE_ERROR": "Could not update advisor status. Please try again.",
     "TABS": {
       "MANUAL": "Manual lock",
-      "SCHEDULES": "Automatic schedules"
+      "SCHEDULES": "Automatic schedules",
+      "SUBSTITUTES": "Assign substitutes"
     },
     "SCHEDULE": {
       "FORM_DESCRIPTION": "The advisor will be automatically locked (offline) during this daily time window, for every selected weekday within the date range.",
@@ -1217,6 +1218,14 @@
         "CREATE": "Create",
         "EDIT": "Save"
       }
+    },
+    "SUBSTITUTE": {
+      "DESCRIPTION": "When an advisor is locked (manually or by schedule), their leads go to the substitute assigned here instead of being skipped. Leave unassigned to keep today's behavior.",
+      "NO_SUBSTITUTE_PLACEHOLDER": "No substitute assigned",
+      "SUCCESS_MESSAGE": "Substitute updated successfully",
+      "ERROR_MESSAGE": "Could not update substitute. Please try again.",
+      "REMOVE_SUCCESS_MESSAGE": "Substitute removed successfully",
+      "REMOVE_ERROR_MESSAGE": "Could not remove substitute. Please try again."
     }
   },
   "CONTACT_STATS": {
