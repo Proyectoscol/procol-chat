@@ -78,6 +78,7 @@ class Account < ApplicationRecord
   has_many :mazda_orders, dependent: :destroy_async
   has_many :mazda_opportunities, dependent: :destroy_async
   has_many :mazda_invoices, dependent: :destroy_async
+  has_many :mazda_leads, dependent: :destroy_async
   has_many :mazda_client_logs, dependent: :destroy_async
   has_many :mazda_report_snapshots, dependent: :destroy_async
   has_many :mazda_app_builds, dependent: :destroy_async

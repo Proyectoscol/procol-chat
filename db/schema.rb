@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_18_180000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -2165,6 +2165,47 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
     t.index ["purchase_date"], name: "index_mazda_invoices_on_purchase_date"
   end
 
+  create_table "mazda_leads", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "import_batch_id"
+    t.string "salesforce_id", null: false
+    t.datetime "created_at_sf"
+    t.string "branch"
+    t.string "account_name"
+    t.string "source"
+    t.string "origin"
+    t.string "sub_origin"
+    t.string "models_of_interest"
+    t.string "temperature"
+    t.string "status"
+    t.datetime "last_followup_at"
+    t.string "brand_relationship"
+    t.string "has_vehicle"
+    t.string "who_uses_vehicle"
+    t.text "loss_reason"
+    t.string "dealer"
+    t.string "authorizes_data_use"
+    t.string "campaign"
+    t.decimal "time_to_first_contact_min", precision: 10, scale: 2
+    t.boolean "effective_sale", default: false, null: false
+    t.integer "won_leads_count"
+    t.string "proactive_contact_campaign"
+    t.string "managed_directly_by_dealer"
+    t.decimal "model_fill_pct", precision: 7, scale: 3
+    t.string "advisor_name"
+    t.string "advisor_name_normalized"
+    t.date "creation_month"
+    t.string "dealer_time_management"
+    t.jsonb "raw_payload", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "salesforce_id"], name: "index_mazda_leads_on_account_id_and_salesforce_id", unique: true
+    t.index ["account_id"], name: "index_mazda_leads_on_account_id"
+    t.index ["advisor_name_normalized"], name: "index_mazda_leads_on_advisor_name_normalized"
+    t.index ["creation_month"], name: "index_mazda_leads_on_creation_month"
+    t.index ["import_batch_id"], name: "index_mazda_leads_on_import_batch_id"
+  end
+
   create_table "mazda_opportunities", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "import_batch_id"
@@ -2819,6 +2860,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_120000) do
   add_foreign_key "mazda_import_batches", "users", column: "uploaded_by_id", on_delete: :nullify
   add_foreign_key "mazda_invoices", "accounts", on_delete: :cascade
   add_foreign_key "mazda_invoices", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
+  add_foreign_key "mazda_leads", "accounts", on_delete: :cascade
+  add_foreign_key "mazda_leads", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
   add_foreign_key "mazda_opportunities", "accounts", on_delete: :cascade
   add_foreign_key "mazda_opportunities", "mazda_import_batches", column: "import_batch_id", on_delete: :nullify
   add_foreign_key "mazda_orders", "accounts", on_delete: :cascade

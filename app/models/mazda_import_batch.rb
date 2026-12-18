@@ -29,7 +29,7 @@
 #  fk_rails_...  (uploaded_by_id => users.id) ON DELETE => nullify
 #
 class MazdaImportBatch < ApplicationRecord
-  FILE_TYPES = %w[pedidos completitud facturas].freeze
+  FILE_TYPES = %w[pedidos completitud facturas leads].freeze
   STATUSES = %w[processing done failed].freeze
 
   belongs_to :account
@@ -41,6 +41,7 @@ class MazdaImportBatch < ApplicationRecord
   has_many :mazda_orders, foreign_key: :import_batch_id, dependent: :nullify, inverse_of: :import_batch
   has_many :mazda_opportunities, foreign_key: :import_batch_id, dependent: :nullify, inverse_of: :import_batch
   has_many :mazda_invoices, foreign_key: :import_batch_id, dependent: :nullify, inverse_of: :import_batch
+  has_many :mazda_leads, foreign_key: :import_batch_id, dependent: :nullify, inverse_of: :import_batch
   has_many :mazda_data_quality_flags, foreign_key: :import_batch_id, dependent: :nullify, inverse_of: :import_batch
 
   has_one_attached :source_file
