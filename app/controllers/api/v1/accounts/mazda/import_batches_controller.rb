@@ -9,8 +9,9 @@ class Api::V1::Accounts::Mazda::ImportBatchesController < Api::V1::Accounts::Bas
     @import_batch = Current.account.mazda_import_batches.find(params[:id])
   end
 
-  # Un solo botón de carga: el tipo de archivo (pedidos/completitud) se
-  # detecta por las columnas que trae, no lo elige el usuario.
+  # Un solo botón de carga: el tipo de archivo (pedidos/completitud/
+  # facturas/leads) se detecta por las columnas que trae, no lo elige el
+  # usuario.
   def create
     file = params[:file]
     return render json: { error: 'file is required' }, status: :unprocessable_entity if file.blank?
@@ -38,23 +39,24 @@ class Api::V1::Accounts::Mazda::ImportBatchesController < Api::V1::Accounts::Bas
     sheet = Mazda::SpreadsheetFile.open(filename: file.original_filename, content: content)
     headers = sheet.row(1).to_a.map { |h| h.to_s.strip }
 
-    missing_orders = Mazda::OrdersImporter::REQUIRED_COLUMNS - headers
-    missing_opportunities = Mazda::OpportunitiesImporter::REQUIRED_COLUMNS - headers
-    missing_invoices = Mazda::InvoicesImporter::REQUIRED_COLUMNS - headers
+    missing = {
+      'pedidos' => Mazda::OrdersImporter::REQUIRED_COLUMNS - headers,
+      'completitud' => Mazda::OpportunitiesImporter::REQUIRED_COLUMNS - headers,
+      'facturas' => Mazda::InvoicesImporter::REQUIRED_COLUMNS - headers,
+      'leads' => Mazda::LeadsImporter::REQUIRED_COLUMNS - headers
+    }
 
-    return ['pedidos', nil] if missing_orders.empty?
-    return ['completitud', nil] if missing_opportunities.empty?
-    return ['facturas', nil] if missing_invoices.empty?
+    detected = missing.find { |_type, columns| columns.empty? }
+    return [detected.first, nil] if detected
 
-    [nil, undetected_file_type_message(file.original_filename, missing_orders, missing_opportunities, missing_invoices)]
+    [nil, undetected_file_type_message(file.original_filename, missing)]
   rescue StandardError => e
     [nil, "No se pudo leer \"#{file.original_filename}\": #{e.message}"]
   end
 
-  def undetected_file_type_message(filename, missing_orders, missing_opportunities, missing_invoices)
-    "No se pudo determinar si \"#{filename}\" es el reporte de pedidos, completitud o facturas. " \
-      "Como pedidos le falta: #{missing_orders.join(', ')}. " \
-      "Como completitud le falta: #{missing_opportunities.join(', ')}. " \
-      "Como facturas le falta: #{missing_invoices.join(', ')}."
+  def undetected_file_type_message(filename, missing)
+    detail = missing.map { |type, columns| "Como #{type} le falta: #{columns.join(', ')}." }.join(' ')
+    tipos = missing.keys.to_sentence(two_words_connector: ' o ', last_word_connector: ' o ', locale: :en)
+    "No se pudo determinar si \"#{filename}\" es el reporte de #{tipos}. #{detail}"
   end
 end

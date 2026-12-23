@@ -699,7 +699,16 @@
       "LINEA": "Línea",
       "PEDIDOS_PENDIENTES": "Pedidos pendientes x confirmar (más de 5 días)",
       "ACUMULADO_OPORTUNIDADES": "Acumulado oportunidades vs 3 meses (día del mes)",
-      "ACUMULADO_FACTURACION": "Acumulado facturación vs 3 meses (día del mes)"
+      "ACUMULADO_FACTURACION": "Acumulado facturación vs 3 meses (día del mes)",
+      "EVOLUCION_ASESOR_MES": "Evolución x asesor mes x mes",
+      "MES": "Mes creación",
+      "LEADS": "Leads",
+      "LEADS_VENTA_EFECTIVA": "Leads con venta efectiva",
+      "EFECTIVIDAD": "Efectividad",
+      "PCT_GANADOS": "% Ganados",
+      "PCT_PERDIDOS": "% Perdidos",
+      "PCT_LLENADO": "Media % llenado modelo leads",
+      "TIEMPO_PRIMER_CONTACTO": "Tiempo promedio primer contacto (min)"
     },
     "FILTERS": {
       "DATE_RANGE": "Rango de fechas",

@@ -1110,6 +1110,73 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
           :rows="report.acumulado_facturacion_3_meses"
         />
       </div>
+      <div class="bg-n-solid-1 border border-n-weak rounded-xl p-4">
+        <h3 class="text-sm font-medium text-n-slate-12 mb-3">
+          {{ t('MAZDA_REPORT.LIVE.EVOLUCION_ASESOR_MES') }}
+        </h3>
+        <div class="max-h-[480px] overflow-auto">
+          <table class="w-full text-sm">
+            <thead class="sticky top-0 z-10 bg-n-solid-1">
+              <tr class="text-left text-xs uppercase text-n-slate-10">
+                <th class="py-1 px-2">{{ t('MAZDA_REPORT.LIVE.ASESOR') }}</th>
+                <th class="py-1 px-2">{{ t('MAZDA_REPORT.LIVE.MES') }}</th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.LEADS') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.LEADS_VENTA_EFECTIVA') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.EFECTIVIDAD') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.PCT_GANADOS') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.PCT_PERDIDOS') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.PCT_LLENADO') }}
+                </th>
+                <th class="py-1 px-2 text-right">
+                  {{ t('MAZDA_REPORT.LIVE.TIEMPO_PRIMER_CONTACTO') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="row in report.evolucion_asesor_mes"
+                :key="`${row.asesor}-${row.mes}`"
+                class="border-t border-n-weak"
+              >
+                <td class="py-1.5 px-2 text-n-slate-12">{{ row.asesor }}</td>
+                <td class="py-1.5 px-2 text-n-slate-11">{{ row.mes }}</td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.leads }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums font-medium">
+                  {{ row.leads_venta_efectiva }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(row.efectividad_pct) }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(row.pct_ganados) }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(row.pct_perdidos) }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ fmtPct(row.pct_llenado_modelo_leads) }}
+                </td>
+                <td class="py-1.5 px-2 text-right tabular-nums">
+                  {{ row.tiempo_promedio_primer_contacto_min }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </template>
   </div>
 

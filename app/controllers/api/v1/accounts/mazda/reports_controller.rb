@@ -49,6 +49,7 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       pedidos_pendientes_ranking: builder.pedidos_pendientes_ranking,
       acumulado_oportunidades_3_meses: builder.acumulado_oportunidades_3_meses,
       acumulado_facturacion_3_meses: builder.acumulado_facturacion_3_meses,
+      evolucion_asesor_mes: builder.evolucion_asesor_mes,
       live_run_at: builder.live_run_at
     }
   end

@@ -273,6 +273,22 @@ class Mazda::ReportBuilder
     group_count(filtered_opportunities, column)
   end
 
+  # clave de salida -> nombre de la métrica en mazda_report_snapshots
+  # (las define report_registry.py del lado del programa de escritorio).
+  EVOLUCION_METRICS = {
+    leads: 'count',
+    leads_venta_efectiva: 'leads_venta_efectiva',
+    efectividad_pct: 'efectividad_pct',
+    pct_ganados: 'pct_ganados',
+    pct_perdidos: 'pct_perdidos',
+    pct_llenado_modelo_leads: 'pct_llenado_modelo_leads',
+    tiempo_promedio_primer_contacto_min: 'tiempo_promedio_primer_contacto_min'
+  }.freeze
+
+  # Las dos métricas que son conteos enteros; el resto son porcentajes o
+  # promedios con decimales.
+  EVOLUCION_COUNT_KEYS = %i[leads leads_venta_efectiva].freeze
+
   # "Ingresos mensuales declarados" trae ~60 valores exactos distintos (el
   # cliente escribe la cifra a mano) — ilegible como tabla plana. Se agrupa
   # en rangos fijos de salario (COP) en vez de por valor exacto.
@@ -480,6 +496,29 @@ class Mazda::ReportBuilder
     end.sort_by { |row| -row[:count] }
   end
 
+  # A diferencia del resto de informes en vivo (un solo valor por fila, un
+  # ranking), este trae 7 métricas distintas por cada par asesor/mes — se
+  # devuelve una fila por par con todas las métricas, no un ranking.
+  #
+  # El informe tiene un tercer nivel de agrupación ("¿Calcular gestión
+  # tiempo concesionario?") que en los datos reales viene siempre en "Si"
+  # (el propio informe excluye lo demás), así que la hoja del árbol de
+  # Salesforce coincide exactamente con el subtotal de asesor+mes y no hay
+  # nada que agregar aquí. Verificado contra la captura real del
+  # 2026-12-18: factMap["0!T"], ["0_0!T"] y ["0_0_0!T"] traen los mismos 7
+  # agregados. Importa porque los porcentajes NO se podrían sumar si ese
+  # nivel llegara a partir un par en dos.
+  #
+  # Los porcentajes ya vienen en escala 0-100 desde Salesforce.
+  def evolucion_asesor_mes
+    rows = account.mazda_report_snapshots.latest_per_dimension('evolucion_asesor_mes')
+                  .select { |r| advisor_matches?(r.dimensions['asesor']) }
+
+    grouped = rows.group_by { |r| [r.dimensions['asesor'], r.dimensions['mes']] }
+    result = grouped.map { |(asesor, mes), entries| evolucion_row(asesor, mes, entries) }
+    result.sort_by { |row| [-mes_sort_key(row[:mes]), -(row[:leads_venta_efectiva] || 0)] }
+  end
+
   def acumulado_oportunidades_3_meses
     snapshot_dia_series('acumulado_oportunidades_3_meses')
   end
@@ -494,7 +533,8 @@ class Mazda::ReportBuilder
   def live_run_at
     account.mazda_report_snapshots
            .where(report_key: %w[msi_nps backlog_x_linea_y_sucursal pedidos_pendientes_confirmar
-                                 acumulado_oportunidades_3_meses acumulado_facturacion_3_meses])
+                                 acumulado_oportunidades_3_meses acumulado_facturacion_3_meses
+                                 evolucion_asesor_mes])
            .maximum(:run_at)
   end
 
@@ -747,6 +787,28 @@ class Mazda::ReportBuilder
     total = rows.sum { |r| r.value.to_f }
     rows.map { |r| { key: r.dimensions['dia'], count: r.value.to_f, pct: pct(r.value.to_f, total) } }
         .sort_by { |row| row[:key].to_i }
+  end
+
+  # Se redondea aquí, no en el frontend: el resto del informe ya llega
+  # redondeado desde el backend (ver pct) y la vista reusa el mismo fmtPct
+  # para los porcentajes. Crudo, Salesforce manda 47.625 y 55.06756756.
+  def evolucion_row(asesor, mes, entries)
+    values = entries.to_h { |r| [r.metric, r.value] }
+    row = EVOLUCION_METRICS.to_h do |key, metric|
+      value = values[metric]
+      [key, EVOLUCION_COUNT_KEYS.include?(key) ? value&.to_i : value&.to_f&.round(1)]
+    end
+    row.merge(asesor: asesor, mes: mes)
+  end
+
+  # "Mes creación" llega como etiqueta de Salesforce en d/m/Y (ej.
+  # "1/11/2026"); ordenar por el string pondría "1/11/2026" antes de
+  # "1/2/2027". Si algún día llega con otro formato se ordena al final en
+  # vez de reventar el informe entero.
+  def mes_sort_key(mes)
+    Date.strptime(mes.to_s, '%d/%m/%Y').to_time.to_i
+  rescue ArgumentError, TypeError
+    0
   end
 
   def ordered_lines(orders)
