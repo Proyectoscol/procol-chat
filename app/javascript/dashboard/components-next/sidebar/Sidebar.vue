@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { MAZDA_COMPLETITUD_TABS } from 'dashboard/routes/dashboard/settings/reports/mazdaCompletitudTabs';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -750,7 +751,16 @@ const rawMenuItems = computed(() => {
         {
           name: 'Reports Completitud',
           label: t('SIDEBAR.REPORTS_COMPLETITUD'),
-          to: accountScopedRoute('mazda_completitud_reports'),
+          // SidebarSubGroup exige icon; sin él Vue avisa en consola y el
+          // encabezado del subgrupo sale sin icono.
+          icon: 'i-lucide-table',
+          // Las secciones del informe viven aquí en vez de como pestañas
+          // dentro de la página (ver mazdaCompletitudTabs.js).
+          children: MAZDA_COMPLETITUD_TABS.map(tab => ({
+            name: `Reports Completitud ${tab.key}`,
+            label: t(tab.labelKey),
+            to: accountScopedRoute(tab.routeName),
+          })),
         },
       ],
     },

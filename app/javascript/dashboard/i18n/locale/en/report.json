@@ -712,6 +712,8 @@
     },
     "FILTERS": {
       "DATE_RANGE": "Rango de fechas",
+      "SHOW_MORE": "Ver más filtros ({count})",
+      "SHOW_LESS": "Ver menos filtros",
       "COMPARE": "Comparación",
       "CITY": "Ciudad",
       "ADVISOR": "Asesor",

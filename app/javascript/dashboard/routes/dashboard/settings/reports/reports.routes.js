@@ -24,6 +24,7 @@ import BotReports from './BotReports.vue';
 import LiveReports from './LiveReports.vue';
 import SLAReports from './SLAReports.vue';
 import MazdaCompletitudReport from './MazdaCompletitudReport.vue';
+import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 
 const meta = {
   featureFlag: FEATURE_FLAGS.REPORTS,
@@ -153,12 +154,16 @@ export default {
           meta,
           component: BotReports,
         },
-        {
-          path: 'completitud',
-          name: 'mazda_completitud_reports',
+        // Una ruta por sección del informe, para que cada una sea un item
+        // propio del sidebar y un enlace compartible. Todas montan el mismo
+        // componente, así que vue-router reutiliza la instancia al cambiar
+        // de sección y no vuelve a pedir el informe al backend.
+        ...MAZDA_COMPLETITUD_TABS.map(tab => ({
+          path: tab.path,
+          name: tab.routeName,
           meta,
           component: MazdaCompletitudReport,
-        },
+        })),
       ],
     },
   ],

@@ -1,11 +1,10 @@
 <script setup>
 import { ref, computed, useTemplateRef } from 'vue';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import ReportHeader from './components/ReportHeader.vue';
 import ReportMetricCard from './components/ReportMetricCard.vue';
-import Tabs from 'dashboard/components/ui/Tabs/Tabs.vue';
-import TabsItem from 'dashboard/components/ui/Tabs/TabsItem.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import MazdaFilterBar from './components/Mazda/MazdaFilterBar.vue';
 import MazdaBreakdownTable from './components/Mazda/MazdaBreakdownTable.vue';
@@ -16,20 +15,20 @@ import MazdaDonutChart from './components/Mazda/MazdaDonutChart.vue';
 import MazdaOpportunitiesByMonthChart from './components/Mazda/MazdaOpportunitiesByMonthChart.vue';
 import MazdaDrilldownModal from './components/Mazda/MazdaDrilldownModal.vue';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
+import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
 import mazdaDataQualityFlagsAPI from 'dashboard/api/mazda/dataQualityFlags';
 
 const { t } = useI18n();
 
-const activeTabIndex = ref(0);
-const TABS = [
-  t('MAZDA_REPORT.TABS.SUMMARY'),
-  t('MAZDA_REPORT.TABS.ORDERS'),
-  t('MAZDA_REPORT.TABS.ADVISORS'),
-  t('MAZDA_REPORT.TABS.ADVISOR_COMPARISON'),
-  t('MAZDA_REPORT.TABS.OPPORTUNITIES'),
-  t('MAZDA_REPORT.TABS.LIVE'),
-];
+// La sección visible la manda la ruta, no un estado local: cada una es un
+// item del sidebar y un enlace compartible (ver mazdaCompletitudTabs.js).
+const route = useRoute();
+const activeTab = computed(
+  () =>
+    MAZDA_COMPLETITUD_TABS.find(tab => tab.routeName === route.name) ??
+    MAZDA_COMPLETITUD_TABS[0]
+);
 
 const report = ref(null);
 const isLoading = ref(false);
@@ -259,23 +258,13 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
 
   <MazdaFilterBar
     :filter-options="report?.filter_options || {}"
-    :hide-date-range="activeTabIndex === 5"
+    :hide-date-range="activeTab.hideDateRange === true"
     @change="fetchReport"
   />
 
-  <Tabs :index="activeTabIndex" @change="activeTabIndex = $event">
-    <TabsItem
-      v-for="(tab, index) in TABS"
-      :key="tab"
-      :index="index"
-      :name="tab"
-      :show-badge="false"
-    />
-  </Tabs>
-
   <div v-if="report" class="mt-4 flex flex-col gap-4">
     <!-- RESUMEN -->
-    <template v-if="activeTabIndex === 0">
+    <template v-if="activeTab.key === 'summary'">
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <ReportMetricCard
           :label="t('MAZDA_REPORT.SUMMARY.ORDERS')"
@@ -333,7 +322,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- PEDIDOS -->
-    <template v-else-if="activeTabIndex === 1">
+    <template v-else-if="activeTab.key === 'orders'">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <MazdaDonutChart
           :title="t('MAZDA_REPORT.ORDERS.INVOICED_BY_LINE')"
@@ -507,7 +496,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- ASESORES -->
-    <template v-else-if="activeTabIndex === 2">
+    <template v-else-if="activeTab.key === 'advisors'">
       <MazdaAdvisorLineChart
         :data="report.advisor_line_breakdown"
         @drilldown="onDrilldown"
@@ -708,7 +697,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- COMPARATIVA DE ASESORES -->
-    <template v-else-if="activeTabIndex === 3">
+    <template v-else-if="activeTab.key === 'advisorComparison'">
       <MazdaAdvisorComparisonTable
         :rows="report.advisor_comparison"
         @drilldown="onDrilldown"
@@ -716,7 +705,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- OPORTUNIDADES -->
-    <template v-else-if="activeTabIndex === 4">
+    <template v-else-if="activeTab.key === 'opportunities'">
       <MazdaOpportunitiesByMonthChart
         :data="report.opportunities_by_month_and_type"
       />
@@ -1005,7 +994,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- SALESFORCE EN VIVO -->
-    <template v-else-if="activeTabIndex === 5">
+    <template v-else-if="activeTab.key === 'live'">
       <p class="text-sm text-n-slate-11">
         {{ t('MAZDA_REPORT.LIVE.DESCRIPTION', { date: liveRunAtLabel }) }}
       </p>

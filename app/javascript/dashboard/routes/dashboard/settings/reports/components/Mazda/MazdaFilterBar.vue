@@ -133,6 +133,31 @@ const removeChip = chip => {
   );
 };
 
+// Colapsado (por defecto) solo se ven el rango de fechas y los filtros que
+// ya tienen algo seleccionado; el resto quedan detrás de "Ver más filtros".
+// Son 9 selects más fecha y comparación, y en la práctica casi siempre se
+// usan uno o dos — mostrarlos todos llenaba dos filas de cabecera.
+const showAllFilters = ref(false);
+
+const isFieldActive = key => selected.value[key].length > 0;
+
+const visibleFields = computed(() =>
+  showAllFilters.value
+    ? FILTER_FIELDS
+    : FILTER_FIELDS.filter(field => isFieldActive(field.key))
+);
+
+// La comparación no es un campo de FILTER_FIELDS (es un select simple), pero
+// sigue la misma regla: solo se ve si está puesta o si se desplegó todo.
+const isCompareVisible = computed(
+  () => showAllFilters.value || selectedCompare.value !== null
+);
+
+const hiddenFilterCount = computed(() => {
+  const hiddenFields = FILTER_FIELDS.length - visibleFields.value.length;
+  return hiddenFields + (isCompareVisible.value ? 0 : 1);
+});
+
 const clearAllFilters = () => {
   FILTER_FIELDS.forEach(field => {
     selected.value[field.key] = [];
@@ -155,7 +180,7 @@ const clearAllFilters = () => {
             @date-range-changed="onDateRangeChange"
           />
         </div>
-        <div class="flex items-center gap-1">
+        <div v-if="isCompareVisible" class="flex items-center gap-1">
           <span class="text-xs text-n-slate-10">
             {{ t('MAZDA_REPORT.FILTERS.COMPARE') }}
           </span>
@@ -167,7 +192,7 @@ const clearAllFilters = () => {
         </div>
       </template>
       <div
-        v-for="field in FILTER_FIELDS"
+        v-for="field in visibleFields"
         :key="field.key"
         class="flex items-center gap-1"
       >
@@ -177,6 +202,18 @@ const clearAllFilters = () => {
           :options="optionsFor(field.key)"
         />
       </div>
+      <Button
+        ghost
+        slate
+        xs
+        :icon="showAllFilters ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        :label="
+          showAllFilters
+            ? t('MAZDA_REPORT.FILTERS.SHOW_LESS')
+            : t('MAZDA_REPORT.FILTERS.SHOW_MORE', { count: hiddenFilterCount })
+        "
+        @click="showAllFilters = !showAllFilters"
+      />
     </div>
     <div v-if="activeChips.length" class="flex flex-wrap items-center gap-1.5">
       <span
