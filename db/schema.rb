@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_18_180000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_23_170000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -2280,6 +2280,10 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_18_180000) do
     t.jsonb "raw_payload", default: {}, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "delivery_video_sent"
+    t.boolean "policy_registered"
+    t.index ["account_id", "delivery_video_sent"], name: "index_mazda_orders_on_account_id_and_delivery_video_sent"
+    t.index ["account_id", "policy_registered"], name: "index_mazda_orders_on_account_id_and_policy_registered"
     t.index ["account_id", "salesforce_id"], name: "index_mazda_orders_on_account_id_and_salesforce_id", unique: true
     t.index ["account_id"], name: "index_mazda_orders_on_account_id"
     t.index ["advisor_name_normalized"], name: "index_mazda_orders_on_advisor_name_normalized"

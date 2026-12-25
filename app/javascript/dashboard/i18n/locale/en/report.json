@@ -684,9 +684,9 @@
       "SUMMARY": "Resumen",
       "ORDERS": "Pedidos",
       "ADVISORS": "Asesores",
-      "ADVISOR_COMPARISON": "Comparativa de asesores",
-      "OPPORTUNITIES": "Oportunidades y Completitud",
-      "LIVE": "Salesforce en vivo"
+      "ADVISOR_COMPARISON": "Comparativa",
+      "OPPORTUNITIES": "Completitud",
+      "LIVE": "MSI - NPS"
     },
     "LIVE": {
       "DESCRIPTION": "Datos de la corrida del {date} — no responden al rango de fechas (Salesforce ya los pre-calculó para ese momento), pero sí a los filtros de Ciudad, Asesor, Línea y Versión.",
@@ -709,6 +709,36 @@
       "PCT_PERDIDOS": "% Perdidos",
       "PCT_LLENADO": "Media % llenado modelo leads",
       "TIEMPO_PRIMER_CONTACTO": "Tiempo promedio primer contacto (min)"
+    },
+    "CARDS": {
+      "CURRENT": "hoy",
+      "CURRENT_HINT": "Estado actual: no responde al rango de fechas seleccionado.",
+      "BACK": "Subir un nivel",
+      "CLOSE_DETAIL": "Cerrar el detalle",
+      "TITLES": {
+        "orders": "Pedidos",
+        "open_orders": "Pedidos abiertos",
+        "deliveries": "Entregas",
+        "invoices": "Facturación",
+        "opportunities": "Oportunidades",
+        "completeness": "Completitud oportunidad",
+        "insurance": "Seguros en entregas",
+        "closing_days": "Días de cierre",
+        "msi": "MSI"
+      },
+      "CONTEXT": {
+        "with_video": "{count} con video",
+        "opportunities_created": "{count} oportunidades",
+        "with_policy": "{count} con póliza",
+        "orders_measured": "{count} pedidos medidos",
+        "advisors_measured": "{count} asesores medidos"
+      },
+      "ALERTS": {
+        "stale": "{count} con más de 3 meses",
+        "without_video": "{count} sin video",
+        "without_policy": "{count} sin póliza registrada",
+        "longest": "Caso más largo: {count} días"
+      }
     },
     "FILTERS": {
       "DATE_RANGE": "Rango de fechas",

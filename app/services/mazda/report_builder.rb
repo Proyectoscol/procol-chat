@@ -41,7 +41,7 @@ class Mazda::ReportBuilder
       salesforce_id opportunity_salesforce_id dealer branch city advisor_name order_number account_name order_date
       status line version_code product_name option model_year color list_price unit_price discount_pct total_price
       credit_approved bank trade_in delivery_date closing_date commercial_actions campaign_origin soat_insurer
-      policy_insurer delivery_duration advisor_name_normalized
+      policy_insurer delivery_duration advisor_name_normalized delivery_video_sent policy_registered
     ].freeze,
     'opportunities' => %w[
       salesforce_id account_name opportunity_name product_line opportunity_type stage source close_date
@@ -450,6 +450,44 @@ class Mazda::ReportBuilder
     relation.limit(1000).map { |record| record.attributes.slice(*allowed) }
   end
 
+  # --- Dashboard gerencial por tarjetas ---
+  #
+  # Cada tarjeta trae su valor, su desglose por la unidad organizacional
+  # inmediatamente inferior al filtro activo, y (cuando aplica) una alerta
+  # que apunta a un scope de drilldown concreto, para poder abrir justo los
+  # registros que la originan sin armar el filtro a mano.
+  #
+  # `basis` distingue las tarjetas de periodo (responden al rango de fechas)
+  # de las de estado actual ("pedidos abiertos hoy" no es "pedidos creados
+  # en el mes"). El frontend lo marca para que no se lean como lo mismo.
+  def dashboard_cards
+    [
+      orders_card, open_orders_card, deliveries_card, invoices_card,
+      opportunities_card, completeness_card, insurance_card, closing_days_card, msi_card
+    ].compact
+  end
+
+  # Jerarquía real del dato: Colautos -> ciudad -> asesor. `branch` ES la
+  # ciudad ("Colautos (Pereira)") y no existe equipo comercial en ninguna
+  # fuente, así que no hay más niveles que estos.
+  def breakdown_level
+    return :none if filter_values(:advisor).any?
+    return :advisor if filter_values(:city).any?
+
+    :city
+  end
+
+  # Migas de pan del nivel actual, para que el frontend no tenga que
+  # reconstruirlas a partir de los filtros.
+  def dashboard_breadcrumb
+    crumbs = [{ level: 'root', label: account.name, value: nil }]
+    cities = filter_values(:city)
+    advisors = filter_values(:advisor)
+    crumbs << { level: 'city', label: cities.join(', '), value: cities } if cities.any?
+    crumbs << { level: 'advisor', label: advisors.map { |a| display_name_for(a) }.join(', '), value: advisors } if advisors.any?
+    crumbs
+  end
+
   # --- Informes "en vivo" scrapeados de Salesforce (mazda_report_snapshots) ---
   #
   # A diferencia de todo lo demás en esta clase (que filtra por rango de
@@ -592,9 +630,17 @@ class Mazda::ReportBuilder
   # Verificado contra datos reales: filtrar por delivery_date da 152 vs. el
   # 153 real de Salesforce; filtrar por order_date + delivery_date (como
   # estaba antes) daba solo 15 — un error de cruce de fechas, no de datos.
+  # Scopes con nombre que usan tanto las tarjetas del dashboard como el
+  # drilldown: al hacer clic en la alerta "17 con más de 3 meses" se abre
+  # exactamente ese subconjunto, sin que el frontend arme el filtro.
   def scoped_orders(scope)
     case scope
     when :delivered then filtered_orders(date_range, date_column: :delivery_date)
+    when :delivered_without_video then scoped_orders(:delivered).where(delivery_video_sent: false)
+    when :delivered_without_policy then scoped_orders(:delivered).where(policy_registered: false)
+    when :open then open_orders
+    when :open_stale then open_orders.where(order_date: ...3.months.ago.to_date)
+    when :closed then filtered_orders.where.not(closing_date: nil).where.not(order_date: nil)
     else filtered_orders
     end
   end
@@ -792,6 +838,148 @@ class Mazda::ReportBuilder
   # Se redondea aquí, no en el frontend: el resto del informe ya llega
   # redondeado desde el backend (ver pct) y la vista reusa el mismo fmtPct
   # para los porcentajes. Crudo, Salesforce manda 47.625 y 55.06756756.
+  # --- Tarjetas del dashboard (privado) ---
+
+  def filter_values(key)
+    Array(params[key]).reject(&:blank?)
+  end
+
+  # Pedidos abiertos: todo lo que no llegó a "Cerrado". Es estado actual, no
+  # del rango — un pedido de hace 5 meses sigue abierto hoy.
+  def open_orders
+    apply_filters(account.mazda_orders.where.not(status: 'Cerrado'), ORDER_FILTER_COLUMNS)
+  end
+
+  def delivered_orders
+    scoped_orders(:delivered)
+  end
+
+  # Desglose de una relación por la unidad del nivel actual. `city_column`
+  # existe porque las facturas no tienen columna `city`: guardan la sucursal
+  # completa ("Colautos (Pereira)"), de la que se extrae la ciudad igual que
+  # en el importador.
+  def breakdown_for(relation, city_column: :city)
+    case breakdown_level
+    when :none then []
+    when :advisor then grouped_breakdown(relation, :advisor_name_normalized) { |key| display_name_for(key) }
+    else grouped_breakdown(relation, city_column) { |key| city_column == :city ? key : derive_city_label(key) }
+    end
+  end
+
+  # Tope de filas por tarjeta: a nivel de ciudad son 3, pero al entrar a una
+  # ciudad el desglose pasa a 31 asesores y la tarjeta crecería hasta romper
+  # la altura uniforme de la cuadrícula. El resto se ve en el detalle.
+  BREAKDOWN_LIMIT = 5
+
+  # "-" es el marcador de vacío de Salesforce (lo traen sobre todo las
+  # facturas sin sucursal); como fila de desglose no dice nada.
+  BLANK_MARKER = '-'.freeze
+
+  def grouped_breakdown(relation, column)
+    counts = relation.where.not(column => nil).group(column).count
+    total = counts.values.sum
+    counts.reject { |key, _| key.to_s.strip == BLANK_MARKER }
+          .map { |key, count| { label: yield(key), value: count, pct: pct(count.to_f, total.to_f) } }
+          .sort_by { |row| -row[:value] }
+          .first(BREAKDOWN_LIMIT)
+  end
+
+  def derive_city_label(branch)
+    branch.to_s[/\(([^)]+)\)/, 1] || branch
+  end
+
+  CARD_DEFAULTS = { format: 'count', context: nil, alert: nil, breakdown: [], detail: nil }.freeze
+
+  def card(attributes)
+    CARD_DEFAULTS.merge(attributes)
+  end
+
+  def orders_card
+    relation = filtered_orders
+    card(key: 'orders', value: relation.count, basis: 'period',
+         breakdown: breakdown_for(relation), detail: { source: 'orders', scope: 'all' })
+  end
+
+  def open_orders_card
+    relation = open_orders
+    stale = relation.where(order_date: ...3.months.ago.to_date)
+    card(key: 'open_orders', value: relation.count, basis: 'current',
+         breakdown: breakdown_for(relation),
+         alert: { key: 'stale', count: stale.count, detail: { source: 'orders', scope: 'open_stale' } },
+         detail: { source: 'orders', scope: 'open' })
+  end
+
+  def deliveries_card
+    relation = delivered_orders
+    card(key: 'deliveries', value: relation.count, basis: 'period',
+         context: { key: 'with_video', count: relation.where(delivery_video_sent: true).count },
+         breakdown: breakdown_for(relation),
+         alert: { key: 'without_video', count: relation.where(delivery_video_sent: false).count,
+                  detail: { source: 'orders', scope: 'delivered_without_video' } },
+         detail: { source: 'orders', scope: 'delivered' })
+  end
+
+  def invoices_card
+    relation = filtered_invoices
+    card(key: 'invoices', value: relation.count, basis: 'period',
+         breakdown: breakdown_for(relation, city_column: :branch),
+         detail: { source: 'invoices', scope: 'all' })
+  end
+
+  def opportunities_card
+    relation = filtered_opportunities
+    card(key: 'opportunities', value: relation.count, basis: 'period',
+         breakdown: breakdown_for(relation), detail: { source: 'opportunities', scope: 'all' })
+  end
+
+  def completeness_card
+    relation = filtered_opportunities
+    card(key: 'completeness', value: avg(relation, :opportunity_completeness_pct), format: 'percent', basis: 'period',
+         context: { key: 'opportunities_created', count: relation.count },
+         breakdown: breakdown_for(relation), detail: { source: 'opportunities', scope: 'all' })
+  end
+
+  # Se mide sobre entregas, no sobre todos los pedidos: la póliza se registra
+  # al entregar el vehículo.
+  def insurance_card
+    relation = delivered_orders
+    total = relation.count
+    with_policy = relation.where(policy_registered: true).count
+    card(key: 'insurance', value: pct(with_policy.to_f, total.to_f), format: 'percent', basis: 'period',
+         context: { key: 'with_policy', count: with_policy },
+         breakdown: breakdown_for(relation.where(policy_registered: true)),
+         alert: { key: 'without_policy', count: relation.where(policy_registered: false).count,
+                  detail: { source: 'orders', scope: 'delivered_without_policy' } },
+         detail: { source: 'orders', scope: 'delivered' })
+  end
+
+  # order_date es `date` y closing_date `datetime`: restarlos da un interval,
+  # así que hay que pasar por epoch para obtener días con decimales.
+  def closing_days_card
+    relation = filtered_orders.where.not(closing_date: nil).where.not(order_date: nil)
+    expression = Arel.sql('EXTRACT(EPOCH FROM (closing_date - order_date)) / 86400.0')
+    average = relation.average(expression)
+    return nil if average.nil?
+
+    card(key: 'closing_days', value: average.to_f.round(1), format: 'decimal', basis: 'period',
+         context: { key: 'orders_measured', count: relation.count },
+         alert: { key: 'longest', count: relation.maximum(expression).to_f.round(1), detail: nil },
+         detail: { source: 'orders', scope: 'closed' })
+  end
+
+  # Estado actual del snapshot: no responde al rango de fechas (ver
+  # msi_nps_ranking). Se promedia por asesor sin ponderar porque el snapshot
+  # no trae el número de encuestas de cada uno.
+  def msi_card
+    rows = msi_nps_ranking
+    values = rows.filter_map { |row| row[:msi] }
+    return nil if values.empty?
+
+    card(key: 'msi', value: (values.sum / values.size).round(1), format: 'decimal', basis: 'current',
+         context: { key: 'advisors_measured', count: values.size },
+         breakdown: rows.first(BREAKDOWN_LIMIT).map { |row| { label: row[:asesor], value: row[:msi], pct: nil } })
+  end
+
   def evolucion_row(asesor, mes, entries)
     values = entries.to_h { |r| [r.metric, r.value] }
     row = EVOLUCION_METRICS.to_h do |key, metric|

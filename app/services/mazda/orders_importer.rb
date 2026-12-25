@@ -46,7 +46,9 @@ class Mazda::OrdersImporter < Mazda::XlsxImporter
       campaign_origin: cell(values, header_index, 'Origen de la campaña'),
       soat_insurer: cell(values, header_index, 'SOAT Aseguradora'),
       policy_insurer: cell(values, header_index, 'Póliza Aseguradora'),
-      delivery_duration: cell(values, header_index, 'Duración de la entrega')
+      delivery_duration: cell(values, header_index, 'Duración de la entrega'),
+      delivery_video_sent: parse_boolean(cell(values, header_index, 'Enviar confirmación y video entrega')),
+      policy_registered: parse_boolean(cell(values, header_index, 'Póliza vehículo registrada'))
     }
   end
 

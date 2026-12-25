@@ -112,6 +112,16 @@ class Mazda::XlsxImporter
     nil
   end
 
+  # Salesforce exporta los campos de casilla como "verdadero"/"falso" en
+  # español, y usa "-" para el vacío. Devuelve nil (no false) para cualquier
+  # otra cosa, para poder distinguir "marcado que no" de "sin dato".
+  def parse_boolean(value)
+    case value.to_s.strip.downcase
+    when 'verdadero', 'true', 'si', 'sí' then true
+    when 'falso', 'false', 'no' then false
+    end
+  end
+
   def parse_int(value)
     decimal = parse_decimal(value)
     decimal&.to_i

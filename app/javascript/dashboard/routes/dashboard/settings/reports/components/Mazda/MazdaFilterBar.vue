@@ -158,6 +158,19 @@ const hiddenFilterCount = computed(() => {
   return hiddenFields + (isCompareVisible.value ? 0 : 1);
 });
 
+// La navegación jerárquica del dashboard (clic en una ciudad o en un
+// asesor) entra por aquí en vez de mantener su propio estado: así la ciudad
+// seleccionada tiene una sola fuente de verdad y el backend la recibe por
+// el mismo filtro de siempre.
+defineExpose({
+  setField(key, ids) {
+    if (!(key in selected.value)) return;
+    selected.value[key] = optionsFor(key).filter(option =>
+      ids.includes(option.id)
+    );
+  },
+});
+
 const clearAllFilters = () => {
   FILTER_FIELDS.forEach(field => {
     selected.value[field.key] = [];

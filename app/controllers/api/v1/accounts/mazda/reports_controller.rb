@@ -50,6 +50,9 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       acumulado_oportunidades_3_meses: builder.acumulado_oportunidades_3_meses,
       acumulado_facturacion_3_meses: builder.acumulado_facturacion_3_meses,
       evolucion_asesor_mes: builder.evolucion_asesor_mes,
+      dashboard_cards: builder.dashboard_cards,
+      dashboard_breadcrumb: builder.dashboard_breadcrumb,
+      breakdown_level: builder.breakdown_level,
       live_run_at: builder.live_run_at
     }
   end

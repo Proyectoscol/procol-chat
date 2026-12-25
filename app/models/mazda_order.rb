@@ -18,6 +18,7 @@
 #  dealer                    :string
 #  delivery_date             :date
 #  delivery_duration         :string
+#  delivery_video_sent       :boolean
 #  discount_pct              :decimal(7, 3)
 #  line                      :string
 #  list_price                :decimal(14, 2)
@@ -26,6 +27,7 @@
 #  order_date                :date
 #  order_number              :string
 #  policy_insurer            :string
+#  policy_registered         :boolean
 #  product_name              :string
 #  raw_payload               :jsonb            not null
 #  soat_insurer              :string
@@ -43,13 +45,15 @@
 #
 # Indexes
 #
-#  index_mazda_orders_on_account_id                    (account_id)
-#  index_mazda_orders_on_account_id_and_salesforce_id  (account_id,salesforce_id) UNIQUE
-#  index_mazda_orders_on_advisor_name_normalized       (advisor_name_normalized)
-#  index_mazda_orders_on_city                          (city)
-#  index_mazda_orders_on_import_batch_id               (import_batch_id)
-#  index_mazda_orders_on_opportunity_salesforce_id     (opportunity_salesforce_id)
-#  index_mazda_orders_on_order_date                    (order_date)
+#  index_mazda_orders_on_account_id                          (account_id)
+#  index_mazda_orders_on_account_id_and_delivery_video_sent  (account_id,delivery_video_sent)
+#  index_mazda_orders_on_account_id_and_policy_registered    (account_id,policy_registered)
+#  index_mazda_orders_on_account_id_and_salesforce_id        (account_id,salesforce_id) UNIQUE
+#  index_mazda_orders_on_advisor_name_normalized             (advisor_name_normalized)
+#  index_mazda_orders_on_city                                (city)
+#  index_mazda_orders_on_import_batch_id                     (import_batch_id)
+#  index_mazda_orders_on_opportunity_salesforce_id           (opportunity_salesforce_id)
+#  index_mazda_orders_on_order_date                          (order_date)
 #
 # Foreign Keys
 #

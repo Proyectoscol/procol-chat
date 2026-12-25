@@ -32,7 +32,7 @@ export const MAZDA_COMPLETITUD_TABS = [
   {
     key: 'advisorComparison',
     routeName: 'mazda_completitud_advisor_comparison',
-    path: 'completitud/comparativa-asesores',
+    path: 'completitud/comparativa',
     labelKey: 'MAZDA_REPORT.TABS.ADVISOR_COMPARISON',
   },
   {
@@ -44,7 +44,7 @@ export const MAZDA_COMPLETITUD_TABS = [
   {
     key: 'live',
     routeName: 'mazda_completitud_live',
-    path: 'completitud/salesforce-en-vivo',
+    path: 'completitud/msi-nps',
     labelKey: 'MAZDA_REPORT.TABS.LIVE',
     // "Salesforce en vivo" son totales que Salesforce ya precalculó al
     // momento de la corrida, no filas que se puedan recortar a un sub-rango

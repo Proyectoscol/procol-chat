@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import ReportHeader from './components/ReportHeader.vue';
-import ReportMetricCard from './components/ReportMetricCard.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import MazdaFilterBar from './components/Mazda/MazdaFilterBar.vue';
 import MazdaBreakdownTable from './components/Mazda/MazdaBreakdownTable.vue';
@@ -14,6 +13,8 @@ import MazdaAdvisorLineChart from './components/Mazda/MazdaAdvisorLineChart.vue'
 import MazdaDonutChart from './components/Mazda/MazdaDonutChart.vue';
 import MazdaOpportunitiesByMonthChart from './components/Mazda/MazdaOpportunitiesByMonthChart.vue';
 import MazdaDrilldownModal from './components/Mazda/MazdaDrilldownModal.vue';
+import MazdaDrilldownTable from './components/Mazda/MazdaDrilldownTable.vue';
+import MazdaIndicatorCard from './components/Mazda/MazdaIndicatorCard.vue';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
@@ -200,6 +201,76 @@ const closingRateByCityTotals = computed(() => {
   };
 });
 
+// --- Dashboard gerencial: navegación por niveles y detalle en línea ---
+const filterBar = useTemplateRef('filterBar');
+const activeCardKey = ref(null);
+const detailRows = ref([]);
+const detailTitle = ref('');
+const detailLoading = ref(false);
+
+const cardTitle = card => t(`MAZDA_REPORT.CARDS.TITLES.${card.key}`);
+
+const loadDetail = async ({ source, scope, title }) => {
+  detailTitle.value = title;
+  detailRows.value = [];
+  detailLoading.value = true;
+  try {
+    const { data } = await mazdaReportsAPI.drilldown({
+      source,
+      filters: lastFilters.value,
+      scope,
+    });
+    detailRows.value = data;
+  } catch (error) {
+    useAlert(t('MAZDA_REPORT.DRILLDOWN.ERROR'));
+  } finally {
+    detailLoading.value = false;
+  }
+};
+
+const onSelectCard = card => {
+  if (!card.detail) return;
+  activeCardKey.value = card.key;
+  loadDetail({ ...card.detail, title: cardTitle(card) });
+};
+
+const onSelectAlert = card => {
+  activeCardKey.value = card.key;
+  loadDetail({
+    ...card.alert.detail,
+    title: `${cardTitle(card)} — ${t(`MAZDA_REPORT.CARDS.ALERTS.${card.alert.key}`, { count: card.alert.count })}`,
+  });
+};
+
+const closeDetail = () => {
+  activeCardKey.value = null;
+  detailRows.value = [];
+};
+
+// Bajar un nivel: clic en una ciudad del desglose filtra por esa ciudad y
+// el desglose pasa a mostrar sus asesores; clic en un asesor entra a él.
+const onSelectBreakdown = ({ row }) => {
+  const field =
+    report.value?.breakdown_level === 'advisor' ? 'advisor' : 'city';
+  const options = report.value?.filter_options?.[field] || [];
+  const match =
+    field === 'advisor'
+      ? options.find(option => option.name === row.label)
+      : options.find(option => option === row.label);
+  if (!match) return;
+  closeDetail();
+  filterBar.value?.setField(field, [field === 'advisor' ? match.id : match]);
+};
+
+// Subir: se limpia el filtro del nivel más profundo que esté puesto.
+const onBreadcrumb = index => {
+  closeDetail();
+  const crumbs = report.value?.dashboard_breadcrumb || [];
+  crumbs.slice(index + 1).forEach(crumb => {
+    filterBar.value?.setField(crumb.level, []);
+  });
+};
+
 const drilldownModal = useTemplateRef('drilldownModal');
 const drilldownRows = ref([]);
 const drilldownTitle = ref('');
@@ -257,6 +328,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
   </ReportHeader>
 
   <MazdaFilterBar
+    ref="filterBar"
     :filter-options="report?.filter_options || {}"
     :hide-date-range="activeTab.hideDateRange === true"
     @change="fetchReport"
@@ -265,26 +337,65 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
   <div v-if="report" class="mt-4 flex flex-col gap-4">
     <!-- RESUMEN -->
     <template v-if="activeTab.key === 'summary'">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <ReportMetricCard
-          :label="t('MAZDA_REPORT.SUMMARY.ORDERS')"
-          :value="String(report.summary.orders_count)"
-          :info-text="t('MAZDA_REPORT.SUMMARY.ORDERS_INFO')"
+      <nav
+        v-if="report.dashboard_breadcrumb?.length"
+        class="flex items-center gap-1 text-sm flex-wrap"
+      >
+        <template
+          v-for="(crumb, index) in report.dashboard_breadcrumb"
+          :key="crumb.level"
+        >
+          <span v-if="index" class="text-n-slate-9">/</span>
+          <button
+            type="button"
+            class="rounded px-1 py-0.5"
+            :class="
+              index === report.dashboard_breadcrumb.length - 1
+                ? 'text-n-slate-12 font-medium'
+                : 'text-n-slate-11 hover:text-n-slate-12 hover:bg-n-alpha-2'
+            "
+            :disabled="index === report.dashboard_breadcrumb.length - 1"
+            @click="onBreadcrumb(index)"
+          >
+            {{ crumb.label }}
+          </button>
+        </template>
+      </nav>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <MazdaIndicatorCard
+          v-for="card in report.dashboard_cards"
+          :key="card.key"
+          :card="card"
+          :is-active="activeCardKey === card.key"
+          @select="onSelectCard"
+          @select-alert="onSelectAlert"
+          @select-breakdown="onSelectBreakdown"
         />
-        <ReportMetricCard
-          :label="t('MAZDA_REPORT.SUMMARY.OPPORTUNITIES')"
-          :value="String(report.summary.opportunities_count)"
-          :info-text="t('MAZDA_REPORT.SUMMARY.OPPORTUNITIES_INFO')"
-        />
-        <ReportMetricCard
-          :label="t('MAZDA_REPORT.SUMMARY.OPPORTUNITY_COMPLETENESS')"
-          :value="fmtPct(report.summary.avg_opportunity_completeness)"
-          :info-text="t('MAZDA_REPORT.SUMMARY.OPPORTUNITY_COMPLETENESS_INFO')"
-        />
-        <ReportMetricCard
-          :label="t('MAZDA_REPORT.SUMMARY.ACCOUNT_COMPLETENESS')"
-          :value="fmtPct(report.summary.avg_account_completeness)"
-          :info-text="t('MAZDA_REPORT.SUMMARY.ACCOUNT_COMPLETENESS_INFO')"
+      </div>
+
+      <div
+        v-if="activeCardKey"
+        class="bg-n-solid-1 border border-n-weak rounded-xl p-4 flex flex-col gap-3"
+      >
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-sm font-medium text-n-slate-12">
+            {{ detailTitle }}
+          </h3>
+          <Button
+            ghost
+            slate
+            xs
+            icon="i-lucide-x"
+            :label="t('MAZDA_REPORT.CARDS.CLOSE_DETAIL')"
+            @click="closeDetail"
+          />
+        </div>
+        <MazdaDrilldownTable
+          :title="detailTitle"
+          :rows="detailRows"
+          :is-loading="detailLoading"
+          max-height-class="max-h-[32rem]"
         />
       </div>
       <!-- Oculto a pedido del usuario — no borrar, puede querer mostrarlo luego -->
