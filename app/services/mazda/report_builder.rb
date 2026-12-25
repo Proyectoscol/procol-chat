@@ -1109,9 +1109,17 @@ class Mazda::ReportBuilder
     values = rows.filter_map { |row| row[:msi] }
     return nil if values.empty?
 
+    # El desglose es siempre por asesor (el snapshot no trae otra dimensión
+    # comparable), pero se omite al estar ya dentro de un asesor: repetir su
+    # propio nombre bajo su propio MSI no aporta nada.
+    breakdown = if breakdown_level == :none
+                  []
+                else
+                  rows.first(BREAKDOWN_LIMIT).map { |row| { label: row[:asesor], value: row[:msi]&.round(1), pct: nil } }
+                end
+
     card(key: 'msi', value: (values.sum / values.size).round(1), format: 'decimal', basis: 'current',
-         context: { key: 'advisors_measured', count: values.size },
-         breakdown: rows.first(BREAKDOWN_LIMIT).map { |row| { label: row[:asesor], value: row[:msi], pct: nil } })
+         context: { key: 'advisors_measured', count: values.size }, breakdown: breakdown)
   end
 
   def evolucion_row(asesor, mes, entries)

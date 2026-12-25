@@ -42,11 +42,15 @@ const tr = (scope, key, params) =>
 </script>
 
 <template>
-  <button
-    type="button"
-    class="flex flex-col gap-2 text-left bg-n-solid-1 border rounded-xl p-4 h-full transition-colors hover:bg-n-alpha-1"
-    :class="isActive ? 'border-n-brand' : 'border-n-weak'"
-    @click="emit('select', card)"
+  <component
+    :is="card.detail ? 'button' : 'div'"
+    :type="card.detail ? 'button' : null"
+    class="flex flex-col gap-2 text-left bg-n-solid-1 border rounded-xl p-4 h-full transition-colors"
+    :class="[
+      isActive ? 'border-n-brand' : 'border-n-weak',
+      card.detail ? 'hover:bg-n-alpha-1 cursor-pointer' : 'cursor-default',
+    ]"
+    @click="card.detail && emit('select', card)"
   >
     <div class="flex items-start justify-between gap-2">
       <span class="text-xs uppercase tracking-wide text-n-slate-10">
@@ -106,5 +110,5 @@ const tr = (scope, key, params) =>
     >
       {{ tr('ALERTS', card.alert.key, { count: card.alert.count }) }}
     </span>
-  </button>
+  </component>
 </template>
