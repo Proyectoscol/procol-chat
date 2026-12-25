@@ -358,6 +358,7 @@ const confirmDeletion = () => {
         :availability="currentAgent.availability_status"
         :custom-role-id="currentAgent.custom_role_id"
         :thumbnail="currentAgent.thumbnail"
+        :report-filter-scope="currentAgent.report_filter_scope || {}"
         @close="hideEditPopup"
       />
     </woot-modal>

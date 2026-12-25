@@ -43,9 +43,25 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  reportFilterScope: {
+    type: Object,
+    default: () => ({}),
+  },
 });
 
 const emit = defineEmits(['close']);
+
+// Ciudades a las que se restringe a este agente en el informe Mazda
+// Completitud. Vacío = sin restricción (ve las tres). El servidor fuerza
+// esto en cada petición, aquí solo se edita.
+const MAZDA_CITIES = ['Pereira', 'Manizales', 'Armenia'];
+const scopedCities = ref([...(props.reportFilterScope?.city || [])]);
+
+const toggleScopedCity = city => {
+  scopedCities.value = scopedCities.value.includes(city)
+    ? scopedCities.value.filter(c => c !== city)
+    : [...scopedCities.value, city];
+};
 
 const { AVAILABILITY_STATUS_KEYS } = wootConstants;
 
@@ -162,6 +178,14 @@ const editAgent = async () => {
       payload.avatar = avatarFile.value;
     }
 
+    // Como string JSON y no como objeto: el store manda el agente por
+    // FormData (lo exige el avatar), y FormData convierte un objeto anidado
+    // en la cadena "[object Object]". Siempre se manda, incluso vacío: así
+    // es como se quita una restricción.
+    payload.report_filter_scope = JSON.stringify(
+      scopedCities.value.length ? { city: scopedCities.value } : {}
+    );
+
     await store.dispatch('agents/update', payload);
     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
     emit('close');
@@ -220,6 +244,31 @@ const resetPassword = async () => {
           </select>
           <span v-if="v$.selectedRoleId.$error" class="message">
             {{ $t('AGENT_MGMT.EDIT.FORM.AGENT_TYPE.ERROR') }}
+          </span>
+        </label>
+      </div>
+
+      <div class="w-full">
+        <label>
+          {{ $t('AGENT_MGMT.EDIT.FORM.MAZDA_SCOPE.LABEL') }}
+          <div class="flex flex-wrap gap-1.5 mt-1">
+            <button
+              v-for="city in MAZDA_CITIES"
+              :key="city"
+              type="button"
+              class="text-xs rounded-full px-2.5 py-1 border transition-colors"
+              :class="
+                scopedCities.includes(city)
+                  ? 'border-n-brand text-n-slate-12 bg-n-alpha-2'
+                  : 'border-n-weak text-n-slate-11 hover:bg-n-alpha-1'
+              "
+              @click="toggleScopedCity(city)"
+            >
+              {{ city }}
+            </button>
+          </div>
+          <span class="text-xs text-n-slate-10 mt-1 block">
+            {{ $t('AGENT_MGMT.EDIT.FORM.MAZDA_SCOPE.HELP') }}
           </span>
         </label>
       </div>

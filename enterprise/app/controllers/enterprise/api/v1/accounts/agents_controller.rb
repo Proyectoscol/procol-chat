@@ -18,10 +18,18 @@ module Enterprise::Api::V1::Accounts::AgentsController
   end
 
   def associate_agent_with_custom_role
-    # Custom roles are a premium feature; block assigning one when the feature is disabled,
-    # but still allow clearing a stale custom_role_id left over from before a downgrade.
-    return if params[:custom_role_id].present? && !Current.account.feature_enabled?('custom_roles')
+    # El frontend manda custom_role_id ANIDADO bajo :agent, no en la raíz.
+    # Leyendo params[:custom_role_id] siempre salía nil, así que cada
+    # guardado de un agente borraba su rol custom. Solo se nota con la
+    # feature custom_roles activada; con ella apagada el rol no se podía
+    # asignar de todos modos.
+    custom_role_id = agent_params[:custom_role_id]
 
-    @agent.current_account_user.update!(custom_role_id: params[:custom_role_id])
+    # Los roles custom son una feature de pago: se bloquea asignar uno si
+    # está apagada, pero se permite limpiar un custom_role_id viejo que
+    # quedara de antes de una bajada de plan.
+    return if custom_role_id.present? && !Current.account.feature_enabled?('custom_roles')
+
+    @agent.current_account_user.update!(custom_role_id: custom_role_id)
   end
 end

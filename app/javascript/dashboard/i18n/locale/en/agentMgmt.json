@@ -73,6 +73,10 @@
           "LABEL": "Agent Name",
           "PLACEHOLDER": "Please enter a name of the agent"
         },
+        "MAZDA_SCOPE": {
+          "LABEL": "Ciudades del informe Mazda Completitud",
+          "HELP": "Si eliges una o más, este agente solo verá esas ciudades en el informe y no podrá cambiarlo. Sin selección, ve todas."
+        },
         "AGENT_TYPE": {
           "LABEL": "Role",
           "PLACEHOLDER": "Please select a role",

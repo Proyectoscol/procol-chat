@@ -61,6 +61,20 @@ class Api::V1::Accounts::AgentsController < Api::V1::Accounts::BaseController
     @agent = agents.find(params[:id])
   end
 
+  # Llega como string JSON porque el agente se manda por FormData (lo exige
+  # el avatar) y FormData aplanaría un objeto anidado a "[object Object]".
+  # Un JSON inválido se trata como "sin restricción" en vez de reventar: el
+  # peor caso es que el agente vea de más, y eso lo corrige el administrador
+  # volviendo a guardar, mientras que un 500 le deja la pantalla rota.
+  def parsed_filter_scope
+    raw = agent_params[:report_filter_scope]
+    return raw if raw.is_a?(Hash)
+
+    JSON.parse(raw.to_s).presence || {}
+  rescue JSON::ParserError
+    {}
+  end
+
   def account_user_attributes
     [:role, :availability, :auto_offline]
   end
@@ -77,11 +91,15 @@ class Api::V1::Accounts::AgentsController < Api::V1::Accounts::BaseController
     params = agent_params.slice(*account_user_attributes).compact
     params[:auto_offline] = false if params.key?(:availability)
     params[:custom_role_id] = agent_params[:custom_role_id] if agent_params.key?(:custom_role_id)
+    # Filtros fijos del informe Mazda. Van en account_users, no en users: son
+    # por cuenta, igual que el rol. Un hash vacío significa quitar la
+    # restricción, así que se asigna aunque venga vacío.
+    params[:report_filter_scope] = parsed_filter_scope if agent_params.key?(:report_filter_scope)
     params
   end
 
   def allowed_agent_params
-    [:name, :email, :role, :custom_role_id, :availability, :auto_offline, :avatar]
+    [:name, :email, :role, :custom_role_id, :availability, :auto_offline, :avatar, :report_filter_scope]
   end
 
   def agent_params
