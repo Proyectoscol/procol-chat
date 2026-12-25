@@ -34,8 +34,34 @@ class InstallationConfig < ApplicationRecord
   # Fix configuration in application.rb
   serialize :serialized_value, coder: YAML, type: ActiveSupport::HashWithIndifferentAccess, default: {}.with_indifferent_access
 
+  # Logos de la marca subidos desde Super Admin -> Custom Branding. Cada
+  # config de tipo "image" (LOGO, LOGO_DARK, LOGO_THUMBNAIL) guarda su
+  # archivo aquí y deja en `value` la URL servible, que es lo que leen las
+  # vistas, el widget y los correos. Sin esto habría que dejar el archivo en
+  # public/, que se pierde en cada redeploy de la imagen Docker.
+  # Sin SVG a propósito: un SVG puede llevar JavaScript, y Rails lo fuerza a
+  # descarga (content_types_to_serve_as_binary) justo para no servirlo en
+  # línea desde el mismo origen. Estos formatos sí se sirven inline sin
+  # tocar la política global de ActiveStorage.
+  BRAND_IMAGE_CONTENT_TYPES = %w[image/png image/jpeg image/webp].freeze
+
+  has_one_attached :image
+  validate :acceptable_brand_image, if: -> { image.attached? && image.changed? }
+
   before_validation :set_lock
   validates :name, presence: true
+
+  def acceptable_brand_image
+    return if BRAND_IMAGE_CONTENT_TYPES.include?(image.content_type)
+
+    errors.add(:image, "debe ser PNG, JPEG o WebP (recibido: #{image.content_type})")
+  end
+
+  def image_url
+    return nil unless image.attached?
+
+    Rails.application.routes.url_helpers.rails_blob_path(image, only_path: true)
+  end
   validate :saml_sso_users_check, if: -> { name == 'ENABLE_SAML_SSO_LOGIN' }
 
   # TODO: Get rid of default scope

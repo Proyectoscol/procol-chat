@@ -15,7 +15,7 @@
 </style>
 
 <section class="main-content__body">
-  <%= form_with url: super_admin_app_config_url(config: @config) , method: :post do |form| %>
+  <%= form_with url: super_admin_app_config_url(config: @config), method: :post, multipart: true do |form| %>
     <% @allowed_configs.each do |key| %>
       <div class="flex mb-8">
         <div class="field-unit__label">
@@ -59,6 +59,16 @@
               { selected: @app_config[key] },
               class: "mt-2 border border-slate-100 p-1 rounded-md"
             %>
+          <% elsif @installation_configs[key]&.dig('type') == 'image' %>
+            <div class="flex items-center gap-4 mt-2">
+              <% if @app_config[key].present? %>
+                <img src="<%= @app_config[key] %>" alt="<%= key %>" class="max-h-12 max-w-[12rem] border border-slate-100 rounded-md p-1 bg-white" />
+              <% end %>
+              <div>
+                <%= form.file_field "app_config_file[#{key}]", accept: 'image/png,image/jpeg,image/webp' %>
+                <p class="pt-1 text-xs text-slate-400">Deja el campo vacío para conservar la imagen actual.</p>
+              </div>
+            </div>
         <% else %>
           <%= form.text_field "app_config[#{key}]", value: @app_config[key] %>
         <% end %>

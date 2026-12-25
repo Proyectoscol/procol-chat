@@ -12,7 +12,9 @@ saml:
 custom_branding:
   name: 'Custom Branding'
   description: 'Apply your own branding to this installation.'
-  enabled: <%= (ChatwootHub.pricing_plan != 'community') %>
+  # Habilitado también en community: este fork se despliega con marca propia
+  # (Procol-Chat), así que la pantalla de branding tiene que ser alcanzable.
+  enabled: true
   icon: 'icon-paint-brush-line'
   config_key: 'custom_branding'
   enterprise: true

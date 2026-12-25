@@ -17,19 +17,22 @@
 - name: INSTALLATION_NAME
   value: 'Procol-Chat'
   display_title: 'Installation Name'
-  description: 'The installation wide name that would be used in the dashboard, title etc.'
+  description: 'Nombre de la plataforma. Es el texto de la pestaña del navegador (título de la página) y se usa en el dashboard y los correos.'
 - name: LOGO_THUMBNAIL
   value: '/brand-assets/logo_thumbnail.svg'
   display_title: 'Logo Thumbnail'
-  description: 'The thumbnail that would be used for favicon (512px X 512px)'
+  type: image
+  description: 'Favicon e icono pequeño de la barra lateral (se dibuja a 16px). Debe ser CUADRADO, proporción 1:1 — se recomienda 512x512. PNG, JPEG o WebP.'
 - name: LOGO
   value: '/brand-assets/logo.svg'
   display_title: 'Logo'
-  description: 'The logo that would be used on the dashboard, login page etc.'
+  type: image
+  description: 'Logo del login, el onboarding y el dashboard en modo claro. Apaisado, proporción ~4.4:1 (el actual mide 1919x436). PNG, JPEG o WebP.'
 - name: LOGO_DARK
   value: '/brand-assets/logo_dark.svg'
   display_title: 'Logo Dark Mode'
-  description: 'The logo that would be used on the dashboard, login page etc. for dark mode'
+  type: image
+  description: 'Mismo logo para modo oscuro. Misma proporción apaisada ~4.4:1. PNG, JPEG o WebP.'
 - name: BRAND_URL
   value: 'https://www.chatwoot.com'
   display_title: 'Brand URL'

@@ -20,13 +20,14 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
 
   def create
     errors = []
-    params['app_config'].each do |key, value|
+    params.fetch('app_config', {}).each do |key, value|
       next unless @allowed_configs.include?(key)
 
       i = InstallationConfig.where(name: key).first_or_create(value: value, locked: false)
       i.value = value
       errors.concat(i.errors.full_messages) unless i.save
     end
+    errors.concat(save_uploaded_images)
 
     if errors.any?
       redirect_to super_admin_app_config_path(config: @config), alert: errors.join(', ')
@@ -36,6 +37,24 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
   end
 
   private
+
+  # Los configs de tipo "image" (los logos) llegan como archivo, no como
+  # texto. Se guardan en ActiveStorage y el `value` del config pasa a ser la
+  # URL servible, que es lo que leen el layout, el widget y los correos. Un
+  # campo vacío significa "conserva la imagen actual", no "bórrala".
+  # ActionController::Parameters no implementa filter_map, solo each.
+  def save_uploaded_images
+    errors = []
+    params.fetch('app_config_file', {}).each do |key, file|
+      next if file.blank? || @allowed_configs.exclude?(key)
+
+      config = InstallationConfig.where(name: key).first_or_create(value: nil, locked: false)
+      config.image.attach(file)
+      config.value = config.image_url
+      errors.concat(config.errors.full_messages) unless config.save
+    end
+    errors
+  end
 
   def set_config
     @config = params[:config] || 'general'
@@ -56,7 +75,12 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
       'whatsapp_embedded' => %w[WHATSAPP_APP_ID WHATSAPP_APP_SECRET WHATSAPP_CONFIGURATION_ID WHATSAPP_API_VERSION],
       'notion' => %w[NOTION_CLIENT_ID NOTION_CLIENT_SECRET],
       'google' => %w[GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET GOOGLE_OAUTH_REDIRECT_URI ENABLE_GOOGLE_OAUTH_LOGIN],
-      'captain' => %w[CAPTAIN_OPEN_AI_API_KEY CAPTAIN_OPEN_AI_MODEL CAPTAIN_OPEN_AI_ENDPOINT]
+      'captain' => %w[CAPTAIN_OPEN_AI_API_KEY CAPTAIN_OPEN_AI_MODEL CAPTAIN_OPEN_AI_ENDPOINT],
+      # Branding también en community: en enterprise lo sirve
+      # Enterprise::SuperAdmin::AppConfigsController, pero ese delega aquí
+      # cuando el plan es community y sin esta entrada los tres logos y el
+      # nombre de la instalación no eran editables en ningún sitio.
+      'custom_branding' => %w[INSTALLATION_NAME BRAND_NAME LOGO_THUMBNAIL LOGO LOGO_DARK BRAND_URL]
     }
 
     @allowed_configs = mapping.fetch(@config, general_configs)
