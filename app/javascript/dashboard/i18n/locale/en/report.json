@@ -721,12 +721,16 @@
       "EMPTY": "Elige al menos un asesor para comparar."
     },
     "CARDS": {
-      "CURRENT": "hoy",
-      "CURRENT_HINT": "Estado actual: no responde al rango de fechas seleccionado.",
+      "CURRENT": "Salesforce",
+      "CURRENT_HINT": "Calculado por Salesforce en su última corrida: no responde al rango de fechas de arriba.",
+      "SNAPSHOT_HINT": "Calculado por Salesforce para el periodo {start} - {end}. No responde al rango de fechas de arriba.",
       "BACK": "Subir un nivel",
       "CLOSE_DETAIL": "Cerrar el detalle",
       "TITLES": {
         "orders": "Pedidos",
+        "registrations": "Matrículas",
+        "leads": "Leads",
+        "open_opportunities": "Oportunidades abiertas",
         "open_orders": "Pedidos abiertos",
         "deliveries": "Entregas",
         "invoices": "Facturación",
@@ -738,6 +742,8 @@
       },
       "CONTEXT": {
         "with_video": "{count} con video",
+        "nps": "NPS {count}",
+        "leads_won": "{count} ganados · {pct}%",
         "opportunities_created": "{count} oportunidades",
         "with_policy": "{count} con póliza",
         "orders_measured": "{count} pedidos medidos",
@@ -746,6 +752,8 @@
       "ALERTS": {
         "stale": "{count} con más de 3 meses",
         "without_video": "{count} sin video",
+        "registration_requested": "{count} solicitadas sin matricular",
+        "leads_prospecting": "{count} en prospección",
         "without_policy": "{count} sin póliza registrada",
         "longest": "Caso más largo: {count} días"
       }

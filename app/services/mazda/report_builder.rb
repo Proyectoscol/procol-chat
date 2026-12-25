@@ -46,13 +46,18 @@ class Mazda::ReportBuilder
       salesforce_id opportunity_salesforce_id dealer branch city advisor_name order_number account_name order_date
       status line version_code product_name option model_year color list_price unit_price discount_pct total_price
       credit_approved bank trade_in delivery_date closing_date commercial_actions campaign_origin soat_insurer
-      policy_insurer delivery_duration advisor_name_normalized delivery_video_sent policy_registered
+      policy_insurer delivery_duration advisor_name_normalized delivery_video_sent policy_registered registration_status
     ].freeze,
     'opportunities' => %w[
       salesforce_id account_name opportunity_name product_line opportunity_type stage source close_date
       account_created_at account_completeness_pct opportunity_completeness_pct temperature dealer_code branch city
       created_at_sf advisor_name quoting_other_brand vehicle_use who_uses_vehicle marital_status occupation
       monthly_income advisor_name_normalized
+    ].freeze,
+    'leads' => %w[
+      salesforce_id created_at_sf branch account_name source origin sub_origin models_of_interest temperature
+      status last_followup_at loss_reason campaign time_to_first_contact_min effective_sale model_fill_pct
+      advisor_name advisor_name_normalized
     ].freeze,
     'invoices' => %w[
       salesforce_id invoice_reference dealer branch billed_to_name asset_name vin version_code option model_year
@@ -294,6 +299,10 @@ class Mazda::ReportBuilder
   # promedios con decimales.
   EVOLUCION_COUNT_KEYS = %i[leads leads_venta_efectiva].freeze
 
+  # Salesforce usa "Cerrada ganada"/"Cerrada perdida"; todo lo demás sigue
+  # vivo. Se compara por prefijo para no listar cada variante.
+  CLOSED_STAGES = ['Cerrada ganada', 'Cerrada perdida'].freeze
+
   # "Ingresos mensuales declarados" trae ~60 valores exactos distintos (el
   # cliente escribe la cifra a mano) — ilegible como tabla plana. Se agrupa
   # en rangos fijos de salario (COP) en vez de por valor exacto.
@@ -431,7 +440,8 @@ class Mazda::ReportBuilder
   def drilldown(source:, dimensions: {}, scope: 'all')
     allowed = DRILLDOWN_COLUMNS.fetch(source) { raise ArgumentError, "unknown drilldown source: #{source}" }
     relation = case source
-               when 'opportunities' then filtered_opportunities
+               when 'opportunities' then scoped_opportunities(scope.to_sym)
+               when 'leads' then scoped_leads(scope.to_sym)
                when 'invoices' then filtered_invoices
                else scoped_orders(scope.to_sym)
                end
@@ -472,8 +482,9 @@ class Mazda::ReportBuilder
   # en el mes"). El frontend lo marca para que no se lean como lo mismo.
   def dashboard_cards
     [
-      orders_card, open_orders_card, deliveries_card, invoices_card,
-      opportunities_card, completeness_card, insurance_card, closing_days_card, msi_card
+      registrations_card, deliveries_card, leads_card, orders_card, open_orders_card,
+      open_opportunities_card, invoices_card, opportunities_card,
+      completeness_card, insurance_card, closing_days_card, msi_card
     ].compact
   end
 
@@ -507,9 +518,12 @@ class Mazda::ReportBuilder
   SCOREBOARD_INDICATORS = [
     # Mismo orden que las tarjetas de Resumen (ver dashboard_cards): pasar de
     # una vista a otra no debe obligar a volver a buscar cada indicador.
+    { key: 'registrations', format: 'count', direction: 'higher_better' },
+    { key: 'deliveries', format: 'count', direction: 'higher_better' },
+    { key: 'leads', format: 'count', direction: 'higher_better' },
     { key: 'orders', format: 'count', direction: 'higher_better' },
     { key: 'open_orders', format: 'count', direction: 'lower_better' },
-    { key: 'deliveries', format: 'count', direction: 'higher_better' },
+    { key: 'open_opportunities', format: 'count', direction: 'higher_better' },
     { key: 'invoices', format: 'count', direction: 'higher_better' },
     { key: 'opportunities', format: 'count', direction: 'higher_better' },
     { key: 'completeness', format: 'percent', direction: 'higher_better' },
@@ -673,6 +687,16 @@ class Mazda::ReportBuilder
   # Scopes con nombre que usan tanto las tarjetas del dashboard como el
   # drilldown: al hacer clic en la alerta "17 con más de 3 meses" se abre
   # exactamente ese subconjunto, sin que el frontend arme el filtro.
+  # El detalle de "oportunidades abiertas" tiene que abrir las abiertas, no
+  # todas: antes la tarjeta decía 2.880 y el clic mostraba 8.378.
+  def scoped_opportunities(scope)
+    scope == :open ? filtered_opportunities.where.not(stage: CLOSED_STAGES) : filtered_opportunities
+  end
+
+  def scoped_leads(scope)
+    scope == :prospecting ? filtered_leads.where(status: 'En prospección') : filtered_leads
+  end
+
   def scoped_orders(scope)
     case scope
     when :delivered then filtered_orders(date_range, date_column: :delivery_date)
@@ -681,6 +705,8 @@ class Mazda::ReportBuilder
     when :open then open_orders
     when :open_stale then open_orders.where(order_date: ...3.months.ago.to_date)
     when :closed then filtered_orders.where.not(closing_date: nil).where.not(order_date: nil)
+    when :registered then filtered_orders.where(registration_status: 'Matriculado')
+    when :registration_requested then filtered_orders.where(registration_status: 'Solicitado')
     else filtered_orders
     end
   end
@@ -699,6 +725,22 @@ class Mazda::ReportBuilder
   # una factura puede anularse (nota crédito), algo que closing_date no
   # puede representar. Ver public_sale_count en MazdaInvoice: se suma, no
   # se cuenta.
+  LEAD_FILTER_COLUMNS = { advisor: :advisor_name_normalized }.freeze
+
+  def filtered_leads(range = date_range)
+    relation = account.mazda_leads
+    relation = relation.where(created_at_sf: range.first.beginning_of_day..range.last.end_of_day) if range.present?
+    relation = apply_filters(relation, LEAD_FILTER_COLUMNS)
+    apply_lead_city_filter(relation)
+  end
+
+  def apply_lead_city_filter(relation)
+    cities = filter_values(:city)
+    return relation if cities.blank?
+
+    relation.where(cities.map { 'branch ILIKE ?' }.join(' OR '), *cities.map { |city| "%#{city}%" })
+  end
+
   def filtered_invoices(range = date_range)
     relation = account.mazda_invoices
     relation = relation.where(purchase_date: range.first.beginning_of_day..range.last.end_of_day) if range.present?
@@ -897,10 +939,13 @@ class Mazda::ReportBuilder
   def scoreboard_counts(delivered_counts)
     {
       'orders' => count_by_advisor(filtered_orders),
+      'registrations' => count_by_advisor(filtered_orders.where(registration_status: 'Matriculado')),
       'deliveries' => delivered_counts,
+      'leads' => count_by_advisor(filtered_leads),
       'invoices' => count_by_advisor(filtered_invoices),
       'opportunities' => count_by_advisor(filtered_opportunities),
-      'open_orders' => count_by_advisor(open_orders)
+      'open_orders' => count_by_advisor(open_orders),
+      'open_opportunities' => count_by_advisor(filtered_opportunities.where.not(stage: CLOSED_STAGES))
     }
   end
 
@@ -954,8 +999,13 @@ class Mazda::ReportBuilder
 
   # Pedidos abiertos: todo lo que no llegó a "Cerrado". Es estado actual, no
   # del rango — un pedido de hace 5 meses sigue abierto hoy.
+  # Pedidos creados en el rango que siguen abiertos. Antes ignoraba la fecha
+  # y se marcaba "hoy", lo que confundía: ya hay un selector de rango arriba,
+  # y tener una tarjeta que no le hace caso hace dudar de todas las demás.
   def open_orders
-    apply_filters(account.mazda_orders.where.not(status: 'Cerrado'), ORDER_FILTER_COLUMNS)
+    relation = account.mazda_orders.where.not(status: 'Cerrado')
+    relation = relation.where(order_date: date_range) if date_range.present?
+    apply_filters(relation, ORDER_FILTER_COLUMNS)
   end
 
   def delivered_orders
@@ -1022,11 +1072,46 @@ class Mazda::ReportBuilder
   CLOSING_DAYS_EXPRESSION = Arel.sql('EXTRACT(EPOCH FROM (closing_date - order_date)) / 86400.0')
 
   CARD_DEFAULTS = {
-    format: 'count', context: nil, alert: nil, breakdown: [], detail: nil, direction: 'higher_better'
+    format: 'count', context: nil, alert: nil, breakdown: [], detail: nil, direction: 'higher_better',
+    snapshot_range: nil
   }.freeze
 
   def card(attributes)
     CARD_DEFAULTS.merge(attributes)
+  end
+
+  # Matrículas del rango. "Solicitado" no cuenta: es una matrícula pedida,
+  # no hecha.
+  def registrations_card
+    relation = filtered_orders.where(registration_status: 'Matriculado')
+    pending = filtered_orders.where(registration_status: 'Solicitado')
+    card(key: 'registrations', value: relation.count, basis: 'period',
+         breakdown: breakdown_for(relation),
+         alert: { key: 'registration_requested', count: pending.count,
+                  detail: { source: 'orders', scope: 'registration_requested' } },
+         detail: { source: 'orders', scope: 'registered' })
+  end
+
+  # Oportunidades vivas: todo lo que no está cerrado. Estado actual, no del
+  # rango, igual que "pedidos abiertos hoy".
+  def open_opportunities_card
+    relation = filtered_opportunities.where.not(stage: CLOSED_STAGES)
+    card(key: 'open_opportunities', value: relation.count, basis: 'period',
+         breakdown: breakdown_for(relation), detail: { source: 'opportunities', scope: 'open' })
+  end
+
+  # Leads del informe de interacción digital. El porcentaje de ganados es
+  # sobre el total del rango, no sobre los cerrados: es la conversión real.
+  def leads_card
+    relation = filtered_leads
+    total = relation.count
+    won = relation.where(status: 'Ganada').count
+    card(key: 'leads', value: total, basis: 'period',
+         context: { key: 'leads_won', count: won, pct: pct(won.to_f, total.to_f) },
+         breakdown: breakdown_for(relation, city_column: :branch),
+         alert: { key: 'leads_prospecting', count: relation.where(status: 'En prospección').count,
+                  detail: { source: 'leads', scope: 'prospecting' } },
+         detail: { source: 'leads', scope: 'all' })
   end
 
   def orders_card
@@ -1038,7 +1123,7 @@ class Mazda::ReportBuilder
   def open_orders_card
     relation = open_orders
     stale = relation.where(order_date: ...3.months.ago.to_date)
-    card(key: 'open_orders', value: relation.count, basis: 'current',
+    card(key: 'open_orders', value: relation.count, basis: 'period',
          breakdown: breakdown_for(relation),
          alert: { key: 'stale', count: stale.count, detail: { source: 'orders', scope: 'open_stale' } },
          detail: { source: 'orders', scope: 'open' })
@@ -1106,6 +1191,16 @@ class Mazda::ReportBuilder
   # Estado actual del snapshot: no responde al rango de fechas (ver
   # msi_nps_ranking). Se promedia por asesor sin ponderar porque el snapshot
   # no trae el número de encuestas de cada uno.
+  # Ventana que Salesforce usó para calcular el MSI. No es el rango elegido
+  # arriba y no hay forma de recortarlo: el snapshot solo trae asesor y
+  # sucursal, sin dimensión de fecha.
+  def msi_snapshot_range
+    row = account.mazda_report_snapshots.where(report_key: 'msi_nps').order(run_at: :desc).first
+    return nil if row.nil? || row.range_start.blank?
+
+    { start: row.range_start, end: row.range_end }
+  end
+
   def msi_card
     rows = msi_nps_ranking
     values = rows.filter_map { |row| row[:msi] }
@@ -1120,8 +1215,12 @@ class Mazda::ReportBuilder
                   rows.first(BREAKDOWN_LIMIT).map { |row| { label: row[:asesor], value: row[:msi]&.round(1), pct: nil } }
                 end
 
+    nps_values = rows.filter_map { |row| row[:nps] }
+    nps = nps_values.any? ? (nps_values.sum / nps_values.size).round(1) : nil
+
     card(key: 'msi', value: (values.sum / values.size).round(1), format: 'decimal', basis: 'current',
-         context: { key: 'advisors_measured', count: values.size }, breakdown: breakdown)
+         context: { key: 'nps', count: nps }, breakdown: breakdown,
+         snapshot_range: msi_snapshot_range)
   end
 
   def evolucion_row(asesor, mes, entries)

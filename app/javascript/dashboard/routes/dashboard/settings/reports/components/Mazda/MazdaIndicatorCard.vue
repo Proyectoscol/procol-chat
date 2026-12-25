@@ -37,6 +37,22 @@ const barWidth = row => {
   return `${Math.round(((row.value ?? 0) / maxBreakdownValue.value) * 100)}%`;
 };
 
+// El dato viene de una corrida de Salesforce con su propia ventana, que no
+// es el rango elegido arriba y no se puede recortar. Se dice cuál es en vez
+// de dejar que se confunda con el filtro.
+const snapshotHint = computed(() => {
+  const range = props.card.snapshot_range;
+  if (!range) return t('MAZDA_REPORT.CARDS.CURRENT_HINT');
+  const fmt = value =>
+    new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(
+      new Date(`${value}T00:00:00`)
+    );
+  return t('MAZDA_REPORT.CARDS.SNAPSHOT_HINT', {
+    start: fmt(range.start),
+    end: fmt(range.end),
+  });
+});
+
 const tr = (scope, key, params) =>
   t(`MAZDA_REPORT.CARDS.${scope}.${key}`, params ?? {});
 </script>
@@ -59,7 +75,7 @@ const tr = (scope, key, params) =>
       <span
         v-if="card.basis === 'current'"
         class="text-[0.625rem] uppercase text-n-slate-10 border border-n-weak rounded px-1 py-px shrink-0"
-        :title="t('MAZDA_REPORT.CARDS.CURRENT_HINT')"
+        :title="snapshotHint"
       >
         {{ t('MAZDA_REPORT.CARDS.CURRENT') }}
       </span>
@@ -70,7 +86,7 @@ const tr = (scope, key, params) =>
         {{ formattedValue }}
       </span>
       <span v-if="card.context" class="text-xs text-n-slate-11">
-        {{ tr('CONTEXT', card.context.key, { count: card.context.count }) }}
+        {{ tr('CONTEXT', card.context.key, card.context) }}
       </span>
     </div>
 

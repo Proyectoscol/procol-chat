@@ -48,7 +48,8 @@ class Mazda::OrdersImporter < Mazda::XlsxImporter
       policy_insurer: cell(values, header_index, 'Póliza Aseguradora'),
       delivery_duration: cell(values, header_index, 'Duración de la entrega'),
       delivery_video_sent: parse_boolean(cell(values, header_index, 'Enviar confirmación y video entrega')),
-      policy_registered: parse_boolean(cell(values, header_index, 'Póliza vehículo registrada'))
+      policy_registered: parse_boolean(cell(values, header_index, 'Póliza vehículo registrada')),
+      registration_status: cell(values, header_index, 'Estado de matrícula')
     }
   end
 

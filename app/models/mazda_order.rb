@@ -30,6 +30,7 @@
 #  policy_registered         :boolean
 #  product_name              :string
 #  raw_payload               :jsonb            not null
+#  registration_status       :string
 #  soat_insurer              :string
 #  status                    :string
 #  total_price               :decimal(14, 2)
@@ -48,6 +49,7 @@
 #  index_mazda_orders_on_account_id                          (account_id)
 #  index_mazda_orders_on_account_id_and_delivery_video_sent  (account_id,delivery_video_sent)
 #  index_mazda_orders_on_account_id_and_policy_registered    (account_id,policy_registered)
+#  index_mazda_orders_on_account_id_and_registration_status  (account_id,registration_status)
 #  index_mazda_orders_on_account_id_and_salesforce_id        (account_id,salesforce_id) UNIQUE
 #  index_mazda_orders_on_advisor_name_normalized             (advisor_name_normalized)
 #  index_mazda_orders_on_city                                (city)
