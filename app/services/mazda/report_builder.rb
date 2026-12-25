@@ -36,6 +36,11 @@ class Mazda::ReportBuilder
     'Mazda CX-50', 'Mazda CX-60', 'Mazda CX-90', 'Mazda MX-5'
   ].freeze
 
+  # Tope de filas del detalle. Cubre de sobra cualquier alerta real (la
+  # mayor hoy son 1.040 pedidos sin póliza); por encima, la tabla HTML sin
+  # virtualizar se vuelve lenta y el export es la salida natural.
+  DRILLDOWN_LIMIT = 5000
+
   DRILLDOWN_COLUMNS = {
     'orders' => %w[
       salesforce_id opportunity_salesforce_id dealer branch city advisor_name order_number account_name order_date
@@ -447,7 +452,12 @@ class Mazda::ReportBuilder
       relation = relation.where(column => value)
     end
 
-    relation.limit(1000).map { |record| record.attributes.slice(*allowed) }
+    # Se devuelve también el total real: antes se cortaba en 1000 filas sin
+    # avisar, así que una alerta de "1.040 sin póliza" abría 1.000 registros
+    # y nada en la pantalla decía que faltaban 40.
+    { rows: relation.limit(DRILLDOWN_LIMIT).map { |record| record.attributes.slice(*allowed) },
+      total: relation.count,
+      limit: DRILLDOWN_LIMIT }
   end
 
   # --- Dashboard gerencial por tarjetas ---
@@ -875,6 +885,25 @@ class Mazda::ReportBuilder
   # facturas sin sucursal); como fila de desglose no dice nada.
   BLANK_MARKER = '-'.freeze
 
+  # Variante por promedio para los indicadores que no son conteos (días de
+  # cierre). No se puede reusar grouped_breakdown: promediar ahí daría el
+  # conteo de filas, no el valor medio de cada grupo.
+  def averaged_breakdown(relation, expression)
+    case breakdown_level
+    when :none then []
+    when :advisor then averaged_rows(relation, :advisor_name_normalized, expression) { |key| display_name_for(key) }
+    else averaged_rows(relation, :city, expression) { |key| key }
+    end
+  end
+
+  def averaged_rows(relation, column, expression)
+    averages = relation.where.not(column => nil).group(column).average(expression)
+    averages.reject { |key, _| key.to_s.strip == BLANK_MARKER }
+            .map { |key, value| { label: yield(key), value: value.to_f.round(1), pct: nil } }
+            .sort_by { |row| -row[:value] }
+            .first(BREAKDOWN_LIMIT)
+  end
+
   def grouped_breakdown(relation, column)
     counts = relation.where.not(column => nil).group(column).count
     total = counts.values.sum
@@ -888,7 +917,11 @@ class Mazda::ReportBuilder
     branch.to_s[/\(([^)]+)\)/, 1] || branch
   end
 
-  CARD_DEFAULTS = { format: 'count', context: nil, alert: nil, breakdown: [], detail: nil }.freeze
+  # `direction` dice hacia dónde es bueno el indicador: en días de cierre más
+  # es peor, así que la barra no puede leerse como "más largo = mejor".
+  CARD_DEFAULTS = {
+    format: 'count', context: nil, alert: nil, breakdown: [], detail: nil, direction: 'higher_better'
+  }.freeze
 
   def card(attributes)
     CARD_DEFAULTS.merge(attributes)
@@ -962,6 +995,7 @@ class Mazda::ReportBuilder
     return nil if average.nil?
 
     card(key: 'closing_days', value: average.to_f.round(1), format: 'decimal', basis: 'period',
+         direction: 'lower_better', breakdown: averaged_breakdown(relation, expression),
          context: { key: 'orders_measured', count: relation.count },
          alert: { key: 'longest', count: relation.maximum(expression).to_f.round(1), detail: nil },
          detail: { source: 'orders', scope: 'closed' })

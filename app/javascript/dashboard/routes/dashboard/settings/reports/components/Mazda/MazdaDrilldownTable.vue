@@ -13,10 +13,17 @@ const props = defineProps({
   title: { type: String, default: '' },
   rows: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
+  // Total real en la base; si supera las filas recibidas, el backend las
+  // recortó y hay que decirlo en vez de mostrar un subconjunto en silencio.
+  total: { type: Number, default: null },
   maxHeightClass: { type: String, default: 'max-h-[65vh]' },
 });
 
 const { t } = useI18n();
+
+const isTruncated = computed(
+  () => props.total !== null && props.total > props.rows.length
+);
 
 const columns = computed(() =>
   props.rows[0] ? Object.keys(props.rows[0]) : []
@@ -74,8 +81,18 @@ const exportToExcel = () => {
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-3">
-      <p class="text-xs text-n-slate-10">
-        {{ t('MAZDA_REPORT.DRILLDOWN.DESCRIPTION', { count: rows.length }) }}
+      <p
+        class="text-xs"
+        :class="isTruncated ? 'text-n-amber-11' : 'text-n-slate-10'"
+      >
+        {{
+          isTruncated
+            ? t('MAZDA_REPORT.DRILLDOWN.TRUNCATED', {
+                count: rows.length,
+                total,
+              })
+            : t('MAZDA_REPORT.DRILLDOWN.DESCRIPTION', { count: rows.length })
+        }}
       </p>
       <Button
         v-if="rows.length"

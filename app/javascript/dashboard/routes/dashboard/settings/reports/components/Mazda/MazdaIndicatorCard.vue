@@ -81,7 +81,10 @@ const tr = (scope, key, params) =>
         <span class="truncate text-n-slate-11">{{ row.label }}</span>
         <span class="h-1 bg-n-alpha-2 rounded-full overflow-hidden">
           <span
-            class="block h-full bg-n-brand rounded-full"
+            class="block h-full rounded-full"
+            :class="
+              card.direction === 'lower_better' ? 'bg-n-amber-9' : 'bg-n-brand'
+            "
             :style="{ width: barWidth(row) }"
           />
         </span>

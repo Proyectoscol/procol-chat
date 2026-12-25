@@ -7,6 +7,7 @@ defineProps({
   title: { type: String, default: '' },
   rows: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
+  total: { type: Number, default: null },
 });
 
 const dialogRef = useTemplateRef('dialogRef');
@@ -24,6 +25,11 @@ defineExpose({
     :show-cancel-button="false"
     :show-confirm-button="false"
   >
-    <MazdaDrilldownTable :title="title" :rows="rows" :is-loading="isLoading" />
+    <MazdaDrilldownTable
+      :title="title"
+      :rows="rows"
+      :is-loading="isLoading"
+      :total="total"
+    />
   </Dialog>
 </template>

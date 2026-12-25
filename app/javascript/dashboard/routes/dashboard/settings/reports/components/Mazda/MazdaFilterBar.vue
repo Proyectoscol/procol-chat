@@ -7,7 +7,6 @@ import { DATE_RANGE_TYPES } from 'dashboard/components/ui/DatePicker/helpers/Dat
 import MultiSelect from 'dashboard/components-next/filter/inputs/MultiSelect.vue';
 import SingleSelect from 'dashboard/components-next/filter/inputs/SingleSelect.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
-import Icon from 'dashboard/components-next/icon/Icon.vue';
 
 const props = defineProps({
   filterOptions: { type: Object, default: () => ({}) },
@@ -105,34 +104,6 @@ const payload = computed(() => ({
 
 watch(payload, value => emit('change', value), { immediate: true, deep: true });
 
-const compareChip = computed(() => {
-  if (!selectedCompare.value) return null;
-  return { scope: 'compare', label: selectedCompare.value.name };
-});
-
-const activeChips = computed(() => {
-  const chips = FILTER_FIELDS.flatMap(field =>
-    selected.value[field.key].map(option => ({
-      scope: 'field',
-      field: field.key,
-      id: option.id,
-      label: `${field.label}: ${option.name}`,
-    }))
-  );
-  if (compareChip.value) chips.push(compareChip.value);
-  return chips;
-});
-
-const removeChip = chip => {
-  if (chip.scope === 'compare') {
-    selectedCompare.value = null;
-    return;
-  }
-  selected.value[chip.field] = selected.value[chip.field].filter(
-    option => option.id !== chip.id
-  );
-};
-
 // Colapsado (por defecto) solo se ven el rango de fechas y los filtros que
 // ya tienen algo seleccionado; el resto quedan detrás de "Ver más filtros".
 // Son 9 selects más fecha y comparación, y en la práctica casi siempre se
@@ -157,6 +128,12 @@ const hiddenFilterCount = computed(() => {
   const hiddenFields = FILTER_FIELDS.length - visibleFields.value.length;
   return hiddenFields + (isCompareVisible.value ? 0 : 1);
 });
+
+const hasActiveFilters = computed(
+  () =>
+    selectedCompare.value !== null ||
+    FILTER_FIELDS.some(field => isFieldActive(field.key))
+);
 
 // La navegación jerárquica del dashboard (clic en una ciudad o en un
 // asesor) entra por aquí en vez de mantener su propio estado: así la ciudad
@@ -228,25 +205,12 @@ const clearAllFilters = () => {
         @click="showAllFilters = !showAllFilters"
       />
     </div>
-    <div v-if="activeChips.length" class="flex flex-wrap items-center gap-1.5">
-      <span
-        v-for="(chip, index) in activeChips"
-        :key="`${chip.scope}-${chip.field}-${chip.id}-${index}`"
-        class="inline-flex items-center gap-1 rounded-full bg-n-alpha-2 text-n-slate-11 text-xs px-2.5 py-1"
-      >
-        {{ chip.label }}
-        <button
-          type="button"
-          class="text-n-slate-9 hover:text-n-slate-12"
-          @click="removeChip(chip)"
-        >
-          <Icon icon="i-lucide-x" class="size-3" />
-        </button>
-      </span>
+    <div v-if="hasActiveFilters" class="flex">
       <Button
         ghost
         slate
         xs
+        icon="i-lucide-x"
         :label="t('MAZDA_REPORT.FILTERS.CLEAR_ALL')"
         @click="clearAllFilters"
       />

@@ -834,6 +834,7 @@
       "TITLE": "Comparativa de asesores · oportunidades, pedidos y estado"
     },
     "DRILLDOWN": {
+      "TRUNCATED": "Mostrando {count} de {total} registros. Afina los filtros o exporta para verlos todos.",
       "DESCRIPTION": "{count} registros del Excel detrás de este dato. Clic en una columna para ordenar.",
       "EMPTY": "No hay registros para este detalle.",
       "ERROR": "No se pudo cargar el detalle.",

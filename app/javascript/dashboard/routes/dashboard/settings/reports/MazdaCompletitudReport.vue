@@ -205,6 +205,7 @@ const closingRateByCityTotals = computed(() => {
 const filterBar = useTemplateRef('filterBar');
 const activeCardKey = ref(null);
 const detailRows = ref([]);
+const detailTotal = ref(null);
 const detailTitle = ref('');
 const detailLoading = ref(false);
 
@@ -220,7 +221,8 @@ const loadDetail = async ({ source, scope, title }) => {
       filters: lastFilters.value,
       scope,
     });
-    detailRows.value = data;
+    detailRows.value = data.rows;
+    detailTotal.value = data.total;
   } catch (error) {
     useAlert(t('MAZDA_REPORT.DRILLDOWN.ERROR'));
   } finally {
@@ -273,6 +275,7 @@ const onBreadcrumb = index => {
 
 const drilldownModal = useTemplateRef('drilldownModal');
 const drilldownRows = ref([]);
+const drilldownTotal = ref(null);
 const drilldownTitle = ref('');
 const drilldownLoading = ref(false);
 
@@ -288,7 +291,8 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
       filters: lastFilters.value,
       scope,
     });
-    drilldownRows.value = data;
+    drilldownRows.value = data.rows;
+    drilldownTotal.value = data.total;
   } catch (error) {
     useAlert(t('MAZDA_REPORT.DRILLDOWN.ERROR'));
   } finally {
@@ -395,6 +399,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
           :title="detailTitle"
           :rows="detailRows"
           :is-loading="detailLoading"
+          :total="detailTotal"
           max-height-class="max-h-[32rem]"
         />
       </div>
@@ -1285,5 +1290,6 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     :title="drilldownTitle"
     :rows="drilldownRows"
     :is-loading="drilldownLoading"
+    :total="drilldownTotal"
   />
 </template>
