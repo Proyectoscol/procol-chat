@@ -11,6 +11,7 @@
 export const MAZDA_COMPLETITUD_TABS = [
   {
     key: 'summary',
+    icon: 'i-lucide-layout-dashboard',
     // Mantiene la ruta histórica /reports/completitud y su nombre, para no
     // romper enlaces ya compartidos ni el item existente del sidebar.
     routeName: 'mazda_completitud_reports',
@@ -19,30 +20,35 @@ export const MAZDA_COMPLETITUD_TABS = [
   },
   {
     key: 'orders',
+    icon: 'i-lucide-package',
     routeName: 'mazda_completitud_orders',
     path: 'completitud/pedidos',
     labelKey: 'MAZDA_REPORT.TABS.ORDERS',
   },
   {
     key: 'advisors',
+    icon: 'i-lucide-users',
     routeName: 'mazda_completitud_advisors',
     path: 'completitud/asesores',
     labelKey: 'MAZDA_REPORT.TABS.ADVISORS',
   },
   {
     key: 'advisorComparison',
+    icon: 'i-lucide-scale',
     routeName: 'mazda_completitud_advisor_comparison',
     path: 'completitud/comparativa',
     labelKey: 'MAZDA_REPORT.TABS.ADVISOR_COMPARISON',
   },
   {
     key: 'opportunities',
+    icon: 'i-lucide-clipboard-check',
     routeName: 'mazda_completitud_opportunities',
     path: 'completitud/oportunidades',
     labelKey: 'MAZDA_REPORT.TABS.OPPORTUNITIES',
   },
   {
     key: 'live',
+    icon: 'i-lucide-gauge',
     routeName: 'mazda_completitud_live',
     path: 'completitud/msi-nps',
     labelKey: 'MAZDA_REPORT.TABS.LIVE',

@@ -1055,6 +1055,7 @@ const focusedMenuItems = computed(() =>
   MAZDA_COMPLETITUD_TABS.map(tab => ({
     name: `Reports Completitud ${tab.key}`,
     label: t(tab.labelKey),
+    icon: tab.icon,
     to: accountScopedRoute(tab.routeName),
     activeOn: [tab.routeName],
   }))
@@ -1113,22 +1114,60 @@ onMounted(() => {
   >
     <section
       v-if="isFocusedMode"
-      class="grid mt-1 mb-4 gap-2"
-      :class="{
-        'px-1': isEffectivelyCollapsed,
-        'px-3': !isEffectivelyCollapsed,
-      }"
+      class="grid"
+      :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-1 mb-4 gap-2'"
     >
-      <div class="flex gap-2 items-center min-w-0 pt-2">
-        <div class="grid flex-shrink-0 place-content-center size-6">
-          <span class="i-lucide-table text-n-slate-11 size-4" />
-        </div>
-        <span
+      <div
+        class="flex gap-2 items-center min-w-0"
+        :class="{
+          'justify-center px-1': isEffectivelyCollapsed,
+          'px-2': !isEffectivelyCollapsed,
+        }"
+      >
+        <template v-if="isEffectivelyCollapsed">
+          <SidebarAccountSwitcher
+            is-collapsed
+            @show-create-account-modal="emit('showCreateAccountModal')"
+          />
+        </template>
+        <template v-else>
+          <div class="grid flex-shrink-0 place-content-center size-6">
+            <Logo class="size-4" />
+          </div>
+          <div class="flex-shrink-0 w-px h-3 bg-n-strong" />
+          <SidebarAccountSwitcher
+            class="flex-grow -mx-1 min-w-0"
+            @show-create-account-modal="emit('showCreateAccountModal')"
+          />
+        </template>
+      </div>
+      <div
+        v-if="!isCompletitudOnlyUser"
+        class="flex gap-2"
+        :class="isEffectivelyCollapsed ? 'flex-col items-center' : 'px-2'"
+      >
+        <button
           v-if="!isEffectivelyCollapsed"
-          class="text-xs uppercase tracking-wide text-n-slate-11 truncate"
+          type="button"
+          class="flex gap-2 items-center px-2 py-1 w-full h-7 rounded-lg transition-colors hover:bg-n-alpha-1"
+          @click="exitFocusedMode(accountId)"
         >
-          {{ $t('SIDEBAR.REPORTS_COMPLETITUD') }}
-        </span>
+          <span
+            class="flex-shrink-0 i-lucide-arrow-left size-4 text-n-slate-12"
+          />
+          <span class="flex-grow text-start text-n-slate-12">
+            {{ $t('SIDEBAR.BACK_FROM_COMPLETITUD') }}
+          </span>
+        </button>
+        <button
+          v-else
+          type="button"
+          class="flex items-center justify-center size-8 rounded-lg transition-colors hover:bg-n-alpha-1"
+          :title="$t('SIDEBAR.BACK_FROM_COMPLETITUD')"
+          @click="exitFocusedMode(accountId)"
+        >
+          <span class="i-lucide-arrow-left size-4 text-n-slate-12" />
+        </button>
       </div>
     </section>
     <section
@@ -1240,19 +1279,6 @@ onMounted(() => {
           isEffectivelyCollapsed
         "
       />
-      <button
-        v-if="isFocusedMode && !isCompletitudOnlyUser"
-        type="button"
-        class="flex gap-2 items-center px-2 py-1.5 mx-1 mb-1 rounded-lg text-n-slate-11 hover:text-n-slate-12 hover:bg-n-alpha-1"
-        :class="isEffectivelyCollapsed ? 'justify-center' : ''"
-        :title="$t('SIDEBAR.BACK_FROM_COMPLETITUD')"
-        @click="exitFocusedMode(accountId)"
-      >
-        <span class="i-lucide-arrow-left size-4 flex-shrink-0" />
-        <span v-if="!isEffectivelyCollapsed" class="text-sm truncate">
-          {{ $t('SIDEBAR.BACK_FROM_COMPLETITUD') }}
-        </span>
-      </button>
       <div
         class="px-1 py-1.5 flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
         :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-between'"

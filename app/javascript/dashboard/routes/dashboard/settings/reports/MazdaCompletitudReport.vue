@@ -1,7 +1,8 @@
 <script setup>
 import { ref, computed, useTemplateRef } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
+import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import ReportHeader from './components/ReportHeader.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -26,6 +27,8 @@ const { t } = useI18n();
 // La sección visible la manda la ruta, no un estado local: cada una es un
 // item del sidebar y un enlace compartible (ver mazdaCompletitudTabs.js).
 const route = useRoute();
+const router = useRouter();
+const accountId = useMapGetter('getCurrentAccountId');
 const activeTab = computed(
   () =>
     MAZDA_COMPLETITUD_TABS.find(tab => tab.routeName === route.name) ??
@@ -210,6 +213,18 @@ const detailTotal = ref(null);
 const detailTitle = ref('');
 const detailLoading = ref(false);
 
+// Asesores elegidos arriba en el comparador: la tabla de detalle de abajo
+// se recorta a los mismos, en vez de listarlos todos por su cuenta.
+const comparedAdvisorKeys = ref([]);
+
+const comparedComparisonRows = computed(() => {
+  const rows = report.value?.advisor_comparison || [];
+  if (!comparedAdvisorKeys.value.length) return rows;
+  return rows.filter(row =>
+    comparedAdvisorKeys.value.includes(row.advisor_key)
+  );
+});
+
 const cardTitle = card => t(`MAZDA_REPORT.CARDS.TITLES.${card.key}`);
 
 const loadDetail = async ({ source, scope, title }) => {
@@ -267,6 +282,17 @@ const onSelectBreakdown = ({ row }) => {
 
 // Desde el comparador se entra al asesor: filtra por él y todo el informe
 // (tarjetas incluidas) pasa a mostrar solo sus resultados.
+// Lleva a Comparativa conservando los filtros actuales (viven en la barra,
+// que no se desmonta al cambiar de sección), así el asesor en el que estabas
+// llega preseleccionado y solo falta elegir con quién compararlo.
+const goToComparison = () => {
+  closeDetail();
+  router.push({
+    name: 'mazda_completitud_advisor_comparison',
+    params: { accountId: accountId.value },
+  });
+};
+
 const onSelectAdvisor = row => {
   closeDetail();
   filterBar.value?.setField('advisor', [row.advisor_key]);
@@ -338,6 +364,17 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
       @change="onFileSelected"
     />
   </ReportHeader>
+
+  <div v-if="activeTab.key !== 'advisorComparison'" class="flex justify-end">
+    <Button
+      ghost
+      slate
+      sm
+      icon="i-lucide-scale"
+      :label="t('MAZDA_REPORT.SCOREBOARD.COMPARE_CTA')"
+      @click="goToComparison"
+    />
+  </div>
 
   <MazdaFilterBar
     ref="filterBar"
@@ -441,6 +478,24 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
           :limit="5"
           source="orders"
           column="product_name"
+          @drilldown="onDrilldown"
+        />
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.ORDERS.BY_LINE')"
+          :key-label="t('MAZDA_REPORT.FILTERS.LINE')"
+          :rows="report.orders_by_line"
+          :limit="5"
+          source="orders"
+          column="line"
+          @drilldown="onDrilldown"
+        />
+        <MazdaBreakdownTable
+          :title="t('MAZDA_REPORT.ORDERS.BY_COLOR')"
+          :key-label="t('MAZDA_REPORT.ORDERS.COLOR')"
+          :rows="report.orders_by_color"
+          :limit="5"
+          source="orders"
+          column="color"
           @drilldown="onDrilldown"
         />
       </div>
@@ -825,10 +880,12 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     <template v-else-if="activeTab.key === 'advisorComparison'">
       <MazdaAdvisorScoreboard
         :scoreboard="report.advisor_scoreboard"
+        :preselected="lastFilters.advisor || []"
         @select-advisor="onSelectAdvisor"
+        @update:selected="comparedAdvisorKeys = $event"
       />
       <MazdaAdvisorComparisonTable
-        :rows="report.advisor_comparison"
+        :rows="comparedComparisonRows"
         @drilldown="onDrilldown"
       />
     </template>

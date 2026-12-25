@@ -10,9 +10,12 @@ import { useI18n } from 'vue-i18n';
 // propia `direction` desde el backend.
 const props = defineProps({
   scoreboard: { type: Object, default: () => ({}) },
+  // Asesores del filtro activo: al llegar desde "Comparar" estando dentro de
+  // uno, entra ya marcado y solo hay que añadirle con quién compararlo.
+  preselected: { type: Array, default: () => [] },
 });
 
-const emit = defineEmits(['selectAdvisor']);
+const emit = defineEmits(['selectAdvisor', 'update:selected']);
 
 const { t } = useI18n();
 
@@ -32,8 +35,13 @@ watch(
   value => {
     const available = value.map(row => row.advisor_key);
     const kept = selectedKeys.value.filter(key => available.includes(key));
-    selectedKeys.value = kept.length
-      ? kept
+    if (kept.length) {
+      selectedKeys.value = kept;
+      return;
+    }
+    const fromFilter = props.preselected.filter(key => available.includes(key));
+    selectedKeys.value = fromFilter.length
+      ? fromFilter
       : available.slice(0, DEFAULT_SELECTION);
   },
   { immediate: true }
@@ -48,6 +56,13 @@ const toggleAdvisor = key => {
 const selectedRows = computed(() =>
   rows.value.filter(row => selectedKeys.value.includes(row.advisor_key))
 );
+
+// La selección sale fuera para que la tabla de abajo (oportunidades, pedidos
+// y estado) muestre los mismos asesores. Antes cada una iba por su cuenta y
+// elegir aquí no afectaba a la otra.
+watch(selectedKeys, value => emit('update:selected', [...value]), {
+  immediate: true,
+});
 
 // Mejor valor por indicador entre los seleccionados. Devuelve null si no
 // hay con qué comparar o si todos empatan: resaltar un "mejor" entre dos

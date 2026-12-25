@@ -711,6 +711,7 @@
       "TIEMPO_PRIMER_CONTACTO": "Tiempo promedio primer contacto (min)"
     },
     "SCOREBOARD": {
+      "COMPARE_CTA": "Comparar asesores",
       "PICK": "Comparar asesores",
       "PICK_HINT": "Elige dos o más. El mejor resultado de cada indicador queda resaltado; en los marcados \u00abmenos es mejor\u00bb gana el valor más bajo.",
       "INDICATOR": "Indicador",

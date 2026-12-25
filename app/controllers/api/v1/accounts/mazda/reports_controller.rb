@@ -29,7 +29,9 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       invoiced_orders_by_line: builder.invoiced_orders_by_line,
       delivered_orders_by_line: builder.delivered_orders_by_line,
       advisor_funnel: builder.advisor_funnel,
-      advisor_comparison: builder.advisor_comparison,
+      # Mismo builder que el comparador: la tabla se recorta por la selección
+      # de arriba, no por el filtro de Asesor, que dejaría solo a uno.
+      advisor_comparison: scoreboard_builder.advisor_comparison,
       completeness_by_city: builder.opportunities_completeness_by(:city),
       completeness_by_opportunity_type: builder.opportunities_completeness_by(:opportunity_type),
       completeness_by_product_line: builder.opportunities_completeness_by(:product_line),
@@ -58,7 +60,7 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       # Para que la UI muestre estos filtros como fijos en vez de ofrecer
       # quitarlos; el servidor ya los fuerza pase lo que pase.
       filter_scope: Current.account_user.report_filter_scope.presence || {},
-      advisor_scoreboard: builder.advisor_scoreboard,
+      advisor_scoreboard: scoreboard_builder.advisor_scoreboard,
       live_run_at: builder.live_run_at
     }
   end
@@ -77,6 +79,18 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
   # El "record" es la cuenta porque el informe no es un modelo: la política se
   # pasa explícita en vez de inventar una clase vacía solo para que Pundit la
   # infiera.
+  # El comparador ignora el filtro de Asesor a propósito: estando dentro de
+  # un asesor, respetarlo lo dejaría solo a él y sin nadie con quien
+  # compararse. El de Ciudad sí se respeta (en Pereira solo salen los de
+  # Pereira). Un asesor fijado por report_filter_scope no se puede soltar:
+  # ahí la restricción manda sobre la comodidad.
+  def scoreboard_builder
+    locked = Current.account_user.report_filter_scope.presence || {}
+    params = report_params
+    params = params.except(:advisor) unless locked.key?('advisor')
+    Mazda::ReportBuilder.new(Current.account, params)
+  end
+
   def authorize_report
     authorize(Current.account, "#{action_name}?".to_sym, policy_class: Mazda::ReportPolicy)
   end
