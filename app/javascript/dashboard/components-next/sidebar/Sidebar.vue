@@ -10,7 +10,11 @@ import { useI18n } from 'vue-i18n';
 import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
-import { MAZDA_COMPLETITUD_TABS } from 'dashboard/routes/dashboard/settings/reports/mazdaCompletitudTabs';
+import {
+  MAZDA_COMPLETITUD_TABS,
+  MAZDA_COMPLETITUD_ROUTE_NAMES,
+} from 'dashboard/routes/dashboard/settings/reports/mazdaCompletitudTabs';
+import { useMazdaFocusedMode } from 'dashboard/composables/useMazdaFocusedMode';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -80,6 +84,7 @@ const isLeadStatsOnlyUser = computed(() =>
     LEAD_STATS_PERMISSIONS
   )
 );
+
 const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'
 );
@@ -749,18 +754,13 @@ const rawMenuItems = computed(() => {
           to: accountScopedRoute('bot_reports'),
         },
         {
+          // Un botón simple, como Bot o Equipo: al entrar se abre el modo
+          // dedicado y sus seis secciones pasan a ser el sidebar entero
+          // (ver useMazdaFocusedMode).
           name: 'Reports Completitud',
           label: t('SIDEBAR.REPORTS_COMPLETITUD'),
-          // SidebarSubGroup exige icon; sin él Vue avisa en consola y el
-          // encabezado del subgrupo sale sin icono.
-          icon: 'i-lucide-table',
-          // Las secciones del informe viven aquí en vez de como pestañas
-          // dentro de la página (ver mazdaCompletitudTabs.js).
-          children: MAZDA_COMPLETITUD_TABS.map(tab => ({
-            name: `Reports Completitud ${tab.key}`,
-            label: t(tab.labelKey),
-            to: accountScopedRoute(tab.routeName),
-          })),
+          to: accountScopedRoute(MAZDA_COMPLETITUD_TABS[0].routeName),
+          activeOn: MAZDA_COMPLETITUD_ROUTE_NAMES,
         },
       ],
     },
@@ -1035,7 +1035,22 @@ const customMenuItemsToInsert = computed(() =>
     }))
 );
 
+const { isFocusedMode, exitFocusedMode } = useMazdaFocusedMode();
+
+// En modo dedicado el sidebar se vacía y deja solo las secciones del
+// informe, sin encabezado de grupo: el título ya lo pone la cabecera.
+const focusedMenuItems = computed(() =>
+  MAZDA_COMPLETITUD_TABS.map(tab => ({
+    name: `Reports Completitud ${tab.key}`,
+    label: t(tab.labelKey),
+    to: accountScopedRoute(tab.routeName),
+    activeOn: [tab.routeName],
+  }))
+);
+
 const menuItems = computed(() => {
+  if (isFocusedMode.value) return focusedMenuItems.value;
+
   const items = rawMenuItems.value.filter(
     item => !hiddenSidebarItems.includes(item.name)
   );
@@ -1085,6 +1100,27 @@ onMounted(() => {
     :style="isMobile ? undefined : { width: `${sidebarWidth}px` }"
   >
     <section
+      v-if="isFocusedMode"
+      class="grid mt-1 mb-4 gap-2"
+      :class="{
+        'px-1': isEffectivelyCollapsed,
+        'px-3': !isEffectivelyCollapsed,
+      }"
+    >
+      <div class="flex gap-2 items-center min-w-0 pt-2">
+        <div class="grid flex-shrink-0 place-content-center size-6">
+          <span class="i-lucide-table text-n-slate-11 size-4" />
+        </div>
+        <span
+          v-if="!isEffectivelyCollapsed"
+          class="text-xs uppercase tracking-wide text-n-slate-11 truncate"
+        >
+          {{ $t('SIDEBAR.REPORTS_COMPLETITUD') }}
+        </span>
+      </div>
+    </section>
+    <section
+      v-else
       class="grid"
       :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-1 mb-4 gap-2'"
     >
@@ -1192,6 +1228,19 @@ onMounted(() => {
           isEffectivelyCollapsed
         "
       />
+      <button
+        v-if="isFocusedMode"
+        type="button"
+        class="flex gap-2 items-center px-2 py-1.5 mx-1 mb-1 rounded-lg text-n-slate-11 hover:text-n-slate-12 hover:bg-n-alpha-1"
+        :class="isEffectivelyCollapsed ? 'justify-center' : ''"
+        :title="$t('SIDEBAR.BACK_FROM_COMPLETITUD')"
+        @click="exitFocusedMode(accountId)"
+      >
+        <span class="i-lucide-arrow-left size-4 flex-shrink-0" />
+        <span v-if="!isEffectivelyCollapsed" class="text-sm truncate">
+          {{ $t('SIDEBAR.BACK_FROM_COMPLETITUD') }}
+        </span>
+      </button>
       <div
         class="px-1 py-1.5 flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
         :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-between'"

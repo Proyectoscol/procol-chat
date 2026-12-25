@@ -376,6 +376,7 @@
     "REPORTS_SLA": "SLA",
     "REPORTS_BOT": "Bot",
     "REPORTS_COMPLETITUD": "Mazda Completitud",
+    "BACK_FROM_COMPLETITUD": "Volver",
     "REPORTS_AGENT": "Agents",
     "REPORTS_LABEL": "Labels",
     "REPORTS_INBOX": "Inbox",
