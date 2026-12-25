@@ -710,6 +710,15 @@
       "PCT_LLENADO": "Media % llenado modelo leads",
       "TIEMPO_PRIMER_CONTACTO": "Tiempo promedio primer contacto (min)"
     },
+    "SCOREBOARD": {
+      "PICK": "Comparar asesores",
+      "PICK_HINT": "Elige dos o más. El mejor resultado de cada indicador queda resaltado; en los marcados \u00abmenos es mejor\u00bb gana el valor más bajo.",
+      "INDICATOR": "Indicador",
+      "TEAM": "Equipo",
+      "LOWER_BETTER": "(menos es mejor)",
+      "TEAM_NOTE": "Los conteos del equipo son el promedio por asesor. Los porcentajes y promedios se calculan sobre todos los registros del alcance, no como media de las medias de cada asesor.",
+      "EMPTY": "Elige al menos un asesor para comparar."
+    },
     "CARDS": {
       "CURRENT": "hoy",
       "CURRENT_HINT": "Estado actual: no responde al rango de fechas seleccionado.",

@@ -498,6 +498,34 @@ class Mazda::ReportBuilder
     crumbs
   end
 
+  # --- Comparador de asesores ---
+  #
+  # Mismos indicadores que las tarjetas, pero una fila por asesor, para
+  # poder comparar varios a la vez sin entrar y salir del informe de cada
+  # uno. `direction` dice hacia dónde es bueno cada indicador: el mejor de
+  # días de cierre es el menor, no el mayor.
+  SCOREBOARD_INDICATORS = [
+    { key: 'orders', format: 'count', direction: 'higher_better' },
+    { key: 'deliveries', format: 'count', direction: 'higher_better' },
+    { key: 'invoices', format: 'count', direction: 'higher_better' },
+    { key: 'opportunities', format: 'count', direction: 'higher_better' },
+    { key: 'completeness', format: 'percent', direction: 'higher_better' },
+    { key: 'insurance', format: 'percent', direction: 'higher_better' },
+    { key: 'closing_days', format: 'decimal', direction: 'lower_better' },
+    { key: 'open_orders', format: 'count', direction: 'lower_better' },
+    { key: 'msi', format: 'decimal', direction: 'higher_better' }
+  ].freeze
+
+  def advisor_scoreboard
+    values = scoreboard_values
+    keys = values.values.flat_map(&:keys).uniq
+    rows = keys.map { |key| { advisor_key: key, advisor: display_name_for(key), values: values.transform_values { |v| v[key] } } }
+
+    { indicators: SCOREBOARD_INDICATORS,
+      rows: rows.sort_by { |row| -(row[:values]['orders'] || 0) },
+      team: scoreboard_team(values, rows.size) }
+  end
+
   # --- Informes "en vivo" scrapeados de Salesforce (mazda_report_snapshots) ---
   #
   # A diferencia de todo lo demás en esta clase (que filtra por rango de
@@ -848,6 +876,74 @@ class Mazda::ReportBuilder
   # Se redondea aquí, no en el frontend: el resto del informe ya llega
   # redondeado desde el backend (ver pct) y la vista reusa el mismo fmtPct
   # para los porcentajes. Crudo, Salesforce manda 47.625 y 55.06756756.
+  # --- Comparador de asesores (privado) ---
+
+  # Una consulta agrupada por indicador, no una por asesor: con 31 asesores
+  # lo segundo serían 279 consultas.
+  def scoreboard_values
+    delivered = delivered_orders
+    delivered_counts = count_by_advisor(delivered)
+
+    scoreboard_counts(delivered_counts).merge(
+      'completeness' => round_values(avg_by_advisor(filtered_opportunities, :opportunity_completeness_pct)),
+      'insurance' => insurance_pct_by_advisor(delivered, delivered_counts),
+      'closing_days' => round_values(avg_by_advisor(scoped_orders(:closed), CLOSING_DAYS_EXPRESSION)),
+      'msi' => msi_nps_ranking.to_h { |row| [MazdaOrder.normalize_advisor_name_value(row[:asesor]), row[:msi]&.round(1)] }
+    )
+  end
+
+  def scoreboard_counts(delivered_counts)
+    {
+      'orders' => count_by_advisor(filtered_orders),
+      'deliveries' => delivered_counts,
+      'invoices' => count_by_advisor(filtered_invoices),
+      'opportunities' => count_by_advisor(filtered_opportunities),
+      'open_orders' => count_by_advisor(open_orders)
+    }
+  end
+
+  def count_by_advisor(relation)
+    relation.where.not(advisor_name_normalized: nil).group(:advisor_name_normalized).count
+  end
+
+  def avg_by_advisor(relation, column)
+    relation.where.not(advisor_name_normalized: nil).group(:advisor_name_normalized).average(column)
+  end
+
+  def round_values(hash)
+    hash.transform_values { |value| value&.to_f&.round(1) }
+  end
+
+  def insurance_pct_by_advisor(delivered, delivered_counts)
+    with_policy = count_by_advisor(delivered.where(policy_registered: true))
+    delivered_counts.to_h { |key, total| [key, pct(with_policy.fetch(key, 0).to_f, total.to_f)] }
+  end
+
+  # Valor del equipo. Los conteos se promedian entre asesores; los
+  # porcentajes y promedios se recalculan sobre todo el alcance, NO como
+  # media de las medias de cada asesor — eso ignoraría que un asesor con 10
+  # oportunidades pesa distinto que otro con 300.
+  def scoreboard_team(values, advisor_count)
+    return {} if advisor_count.zero?
+
+    count_keys = SCOREBOARD_INDICATORS.select { |i| i[:format] == 'count' }.map { |i| i[:key] }
+    averages = count_keys.to_h { |key| [key, (values[key].values.sum.to_f / advisor_count).round(1)] }
+    averages.merge(scoreboard_team_rates(values['msi']))
+  end
+
+  def scoreboard_team_rates(msi_by_advisor)
+    delivered = delivered_orders
+    closed = filtered_orders.where.not(closing_date: nil).where.not(order_date: nil)
+    msi_values = msi_by_advisor.values.compact
+
+    {
+      'completeness' => avg(filtered_opportunities, :opportunity_completeness_pct),
+      'insurance' => pct(delivered.where(policy_registered: true).count.to_f, delivered.count.to_f),
+      'closing_days' => closed.average(CLOSING_DAYS_EXPRESSION)&.to_f&.round(1),
+      'msi' => msi_values.any? ? (msi_values.sum / msi_values.size).round(1) : nil
+    }
+  end
+
   # --- Tarjetas del dashboard (privado) ---
 
   def filter_values(key)
@@ -919,6 +1015,10 @@ class Mazda::ReportBuilder
 
   # `direction` dice hacia dónde es bueno el indicador: en días de cierre más
   # es peor, así que la barra no puede leerse como "más largo = mejor".
+  # order_date es `date` y closing_date `datetime`: restarlos da un interval,
+  # así que hay que pasar por epoch para obtener días con decimales.
+  CLOSING_DAYS_EXPRESSION = Arel.sql('EXTRACT(EPOCH FROM (closing_date - order_date)) / 86400.0')
+
   CARD_DEFAULTS = {
     format: 'count', context: nil, alert: nil, breakdown: [], detail: nil, direction: 'higher_better'
   }.freeze
@@ -990,7 +1090,7 @@ class Mazda::ReportBuilder
   # así que hay que pasar por epoch para obtener días con decimales.
   def closing_days_card
     relation = filtered_orders.where.not(closing_date: nil).where.not(order_date: nil)
-    expression = Arel.sql('EXTRACT(EPOCH FROM (closing_date - order_date)) / 86400.0')
+    expression = CLOSING_DAYS_EXPRESSION
     average = relation.average(expression)
     return nil if average.nil?
 

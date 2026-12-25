@@ -53,6 +53,7 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       dashboard_cards: builder.dashboard_cards,
       dashboard_breadcrumb: builder.dashboard_breadcrumb,
       breakdown_level: builder.breakdown_level,
+      advisor_scoreboard: builder.advisor_scoreboard,
       live_run_at: builder.live_run_at
     }
   end

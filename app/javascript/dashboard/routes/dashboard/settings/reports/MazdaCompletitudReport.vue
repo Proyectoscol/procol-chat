@@ -15,6 +15,7 @@ import MazdaOpportunitiesByMonthChart from './components/Mazda/MazdaOpportunitie
 import MazdaDrilldownModal from './components/Mazda/MazdaDrilldownModal.vue';
 import MazdaDrilldownTable from './components/Mazda/MazdaDrilldownTable.vue';
 import MazdaIndicatorCard from './components/Mazda/MazdaIndicatorCard.vue';
+import MazdaAdvisorScoreboard from './components/Mazda/MazdaAdvisorScoreboard.vue';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
@@ -262,6 +263,13 @@ const onSelectBreakdown = ({ row }) => {
   if (!match) return;
   closeDetail();
   filterBar.value?.setField(field, [field === 'advisor' ? match.id : match]);
+};
+
+// Desde el comparador se entra al asesor: filtra por él y todo el informe
+// (tarjetas incluidas) pasa a mostrar solo sus resultados.
+const onSelectAdvisor = row => {
+  closeDetail();
+  filterBar.value?.setField('advisor', [row.advisor_key]);
 };
 
 // Subir: se limpia el filtro del nivel más profundo que esté puesto.
@@ -814,6 +822,10 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
 
     <!-- COMPARATIVA DE ASESORES -->
     <template v-else-if="activeTab.key === 'advisorComparison'">
+      <MazdaAdvisorScoreboard
+        :scoreboard="report.advisor_scoreboard"
+        @select-advisor="onSelectAdvisor"
+      />
       <MazdaAdvisorComparisonTable
         :rows="report.advisor_comparison"
         @drilldown="onDrilldown"
