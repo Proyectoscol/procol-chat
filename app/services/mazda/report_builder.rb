@@ -505,14 +505,16 @@ class Mazda::ReportBuilder
   # uno. `direction` dice hacia dónde es bueno cada indicador: el mejor de
   # días de cierre es el menor, no el mayor.
   SCOREBOARD_INDICATORS = [
+    # Mismo orden que las tarjetas de Resumen (ver dashboard_cards): pasar de
+    # una vista a otra no debe obligar a volver a buscar cada indicador.
     { key: 'orders', format: 'count', direction: 'higher_better' },
+    { key: 'open_orders', format: 'count', direction: 'lower_better' },
     { key: 'deliveries', format: 'count', direction: 'higher_better' },
     { key: 'invoices', format: 'count', direction: 'higher_better' },
     { key: 'opportunities', format: 'count', direction: 'higher_better' },
     { key: 'completeness', format: 'percent', direction: 'higher_better' },
     { key: 'insurance', format: 'percent', direction: 'higher_better' },
     { key: 'closing_days', format: 'decimal', direction: 'lower_better' },
-    { key: 'open_orders', format: 'count', direction: 'lower_better' },
     { key: 'msi', format: 'decimal', direction: 'higher_better' }
   ].freeze
 
@@ -927,7 +929,7 @@ class Mazda::ReportBuilder
     return {} if advisor_count.zero?
 
     count_keys = SCOREBOARD_INDICATORS.select { |i| i[:format] == 'count' }.map { |i| i[:key] }
-    averages = count_keys.to_h { |key| [key, (values[key].values.sum.to_f / advisor_count).round(1)] }
+    averages = count_keys.index_with { |key| (values[key].values.sum.to_f / advisor_count).round(1) }
     averages.merge(scoreboard_team_rates(values['msi']))
   end
 
