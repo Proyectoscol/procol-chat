@@ -1,5 +1,7 @@
 class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseController
-  before_action :check_admin_authorization?
+  # Pundit en vez de check_admin_authorization?: ese exige administrator?, que
+  # ningún rol custom cumple (ver Mazda::ReportPolicy).
+  before_action :authorize_report
 
   def show
     builder = Mazda::ReportBuilder.new(Current.account, report_params)
@@ -68,6 +70,13 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
   end
 
   private
+
+  # El "record" es la cuenta porque el informe no es un modelo: la política se
+  # pasa explícita en vez de inventar una clase vacía solo para que Pundit la
+  # infiera.
+  def authorize_report
+    authorize(Current.account, "#{action_name}?".to_sym, policy_class: Mazda::ReportPolicy)
+  end
 
   def drilldown_dimensions
     params.permit(dimensions: {}).to_h[:dimensions] || {}

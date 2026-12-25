@@ -24,6 +24,7 @@
 # - 'report_manage': Can manage reports.
 # - 'knowledge_base_manage': Can manage knowledge base portals.
 # - 'lead_stats_manage': Can view and export Lead Statistics only.
+# - 'mazda_completitud_manage': Can view the Mazda Completitud report only.
 
 class CustomRole < ApplicationRecord
   belongs_to :account
@@ -41,6 +42,7 @@ class CustomRole < ApplicationRecord
     report_manage
     knowledge_base_manage
     lead_stats_manage
+    mazda_completitud_manage
   ].freeze
 
   validates :name, presence: true

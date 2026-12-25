@@ -34,7 +34,10 @@ import {
   sortSidebarItems,
 } from 'dashboard/helper/sidebarSort';
 import { getUserPermissions } from 'dashboard/helper/permissionsHelper';
-import { LEAD_STATS_PERMISSIONS } from 'dashboard/constants/permissions.js';
+import {
+  LEAD_STATS_PERMISSIONS,
+  MAZDA_COMPLETITUD_PERMISSIONS,
+} from 'dashboard/constants/permissions.js';
 
 const props = defineProps({
   isMobileSidebarOpen: {
@@ -85,6 +88,15 @@ const isLeadStatsOnlyUser = computed(() =>
   )
 );
 
+// Mismo razonamiento que isLeadStatsOnlyUser: un rol custom reemplaza los
+// permisos base, así que tener este permiso significa que el informe es lo
+// único a lo que el usuario llega. No se le ofrece "Volver": fuera de aquí
+// no hay nada que pueda ver.
+const isCompletitudOnlyUser = computed(() =>
+  getUserPermissions(currentUser.value, accountId.value).includes(
+    MAZDA_COMPLETITUD_PERMISSIONS
+  )
+);
 const isFeatureEnabledonAccount = useMapGetter(
   'accounts/isFeatureEnabledonAccount'
 );
@@ -1229,7 +1241,7 @@ onMounted(() => {
         "
       />
       <button
-        v-if="isFocusedMode"
+        v-if="isFocusedMode && !isCompletitudOnlyUser"
         type="button"
         class="flex gap-2 items-center px-2 py-1.5 mx-1 mb-1 rounded-lg text-n-slate-11 hover:text-n-slate-12 hover:bg-n-alpha-1"
         :class="isEffectivelyCollapsed ? 'justify-center' : ''"

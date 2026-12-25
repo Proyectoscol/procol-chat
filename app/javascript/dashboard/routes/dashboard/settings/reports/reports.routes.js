@@ -161,7 +161,12 @@ export default {
         ...MAZDA_COMPLETITUD_TABS.map(tab => ({
           path: tab.path,
           name: tab.routeName,
-          meta,
+          // Permisos propios: además de admin y report_manage, el permiso
+          // dedicado deja entrar a quien solo debe ver este informe.
+          meta: {
+            ...meta,
+            permissions: [...meta.permissions, 'mazda_completitud_manage'],
+          },
           component: MazdaCompletitudReport,
         })),
       ],
