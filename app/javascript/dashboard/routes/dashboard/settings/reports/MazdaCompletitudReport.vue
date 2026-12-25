@@ -342,6 +342,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
   <MazdaFilterBar
     ref="filterBar"
     :filter-options="report?.filter_options || {}"
+    :locked-scope="report?.filter_scope || {}"
     :hide-date-range="activeTab.hideDateRange === true"
     @change="fetchReport"
   />

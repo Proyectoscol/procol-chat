@@ -6,6 +6,7 @@
 #  active_at                :datetime
 #  auto_offline             :boolean          default(TRUE), not null
 #  availability             :integer          default("online"), not null
+#  report_filter_scope      :jsonb            not null
 #  restricted_inbox_ids     :integer          default([]), not null, is an Array
 #  role                     :integer          default("agent")
 #  created_at               :datetime         not null

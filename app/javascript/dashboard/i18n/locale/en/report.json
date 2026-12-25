@@ -751,6 +751,7 @@
     },
     "FILTERS": {
       "DATE_RANGE": "Rango de fechas",
+      "LOCKED_HINT": "Filtro fijado para tu usuario: no se puede cambiar.",
       "SHOW_MORE": "Ver más filtros ({count})",
       "SHOW_LESS": "Ver menos filtros",
       "COMPARE": "Comparación",

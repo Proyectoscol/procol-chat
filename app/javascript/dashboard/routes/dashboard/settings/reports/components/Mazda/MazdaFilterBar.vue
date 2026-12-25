@@ -7,6 +7,7 @@ import { DATE_RANGE_TYPES } from 'dashboard/components/ui/DatePicker/helpers/Dat
 import MultiSelect from 'dashboard/components-next/filter/inputs/MultiSelect.vue';
 import SingleSelect from 'dashboard/components-next/filter/inputs/SingleSelect.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 
 const props = defineProps({
   filterOptions: { type: Object, default: () => ({}) },
@@ -14,6 +15,11 @@ const props = defineProps({
   // totales ya precalculados por Salesforce al momento de la corrida, no
   // filas que se puedan re-cortar a un sub-rango después (ver MAZDA_REPORT.LIVE.DATE_NOTE).
   hideDateRange: { type: Boolean, default: false },
+  // Filtros que el agente tiene fijados y no puede cambiar, p.ej.
+  // { city: ['Manizales'] } para el gerente de esa sede. El servidor los
+  // fuerza igualmente; aquí solo se muestran para que se entienda por qué
+  // los datos están recortados.
+  lockedScope: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(['change']);
@@ -112,10 +118,19 @@ const showAllFilters = ref(false);
 
 const isFieldActive = key => selected.value[key].length > 0;
 
+const isFieldLocked = key => (props.lockedScope[key] || []).length > 0;
+
+const lockedFields = computed(() =>
+  FILTER_FIELDS.filter(field => isFieldLocked(field.key))
+);
+
+// Un campo fijado no se ofrece como select: se pinta aparte y no se puede
+// tocar.
 const visibleFields = computed(() =>
-  showAllFilters.value
+  (showAllFilters.value
     ? FILTER_FIELDS
     : FILTER_FIELDS.filter(field => isFieldActive(field.key))
+  ).filter(field => !isFieldLocked(field.key))
 );
 
 // La comparación no es un campo de FILTER_FIELDS (es un select simple), pero
@@ -125,7 +140,8 @@ const isCompareVisible = computed(
 );
 
 const hiddenFilterCount = computed(() => {
-  const hiddenFields = FILTER_FIELDS.length - visibleFields.value.length;
+  const selectable = FILTER_FIELDS.length - lockedFields.value.length;
+  const hiddenFields = selectable - visibleFields.value.length;
   return hiddenFields + (isCompareVisible.value ? 0 : 1);
 });
 
@@ -181,6 +197,20 @@ const clearAllFilters = () => {
           />
         </div>
       </template>
+      <div
+        v-for="field in lockedFields"
+        :key="`locked-${field.key}`"
+        class="flex items-center gap-1"
+        :title="t('MAZDA_REPORT.FILTERS.LOCKED_HINT')"
+      >
+        <span class="text-xs text-n-slate-10">{{ field.label }}</span>
+        <span
+          class="inline-flex items-center gap-1 h-8 px-3 rounded-lg text-sm bg-n-alpha-2 text-n-slate-11"
+        >
+          <Icon icon="i-lucide-lock" class="size-3" />
+          {{ (lockedScope[field.key] || []).join(', ') }}
+        </span>
+      </div>
       <div
         v-for="field in visibleFields"
         :key="field.key"

@@ -55,6 +55,9 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
       dashboard_cards: builder.dashboard_cards,
       dashboard_breadcrumb: builder.dashboard_breadcrumb,
       breakdown_level: builder.breakdown_level,
+      # Para que la UI muestre estos filtros como fijos en vez de ofrecer
+      # quitarlos; el servidor ya los fuerza pase lo que pase.
+      filter_scope: Current.account_user.report_filter_scope.presence || {},
       advisor_scoreboard: builder.advisor_scoreboard,
       live_run_at: builder.live_run_at
     }
@@ -93,9 +96,40 @@ class Api::V1::Accounts::Mazda::ReportsController < Api::V1::Accounts::BaseContr
   end
 
   def report_params
-    params.permit(
+    permitted = params.permit(
       :since, :until, :compare,
       city: [], advisor: [], line: [], product: [], opportunity_type: [], origin: [], stage: [], temperature: [], status: []
     ).to_h.symbolize_keys
+
+    apply_filter_scope(permitted)
+  end
+
+  # Punto único donde se fuerza el scope del agente, antes de que los filtros
+  # lleguen al builder. Va aquí y no dentro de Mazda::ReportBuilder porque el
+  # builder tiene DOS caminos de filtrado (apply_filters para las tablas,
+  # city_matches?/advisor_matches? para los snapshots en vivo): forzar en uno
+  # dejaría el otro abierto. Aquí lo comparten show y drilldown, que es el
+  # que devuelve registros individuales con datos personales.
+  def apply_filter_scope(permitted)
+    scope = Current.account_user.report_filter_scope.presence || {}
+
+    scope.each do |key, allowed|
+      allowed = Array(allowed).reject(&:blank?)
+      next if allowed.blank?
+
+      permitted[key.to_sym] = narrow_to_scope(permitted[key.to_sym], allowed)
+    end
+    permitted
+  end
+
+  # Nunca devuelve vacío cuando hay scope: un arreglo vacío significa "sin
+  # filtro" para el builder (ver apply_filters), así que pedir una ciudad
+  # ajena daría acceso a TODAS en vez de a ninguna. Si lo pedido no cruza con
+  # lo permitido, se cae al scope completo.
+  def narrow_to_scope(requested, allowed)
+    values = Array(requested).reject(&:blank?)
+    return allowed if values.blank?
+
+    (values & allowed).presence || allowed
   end
 end
