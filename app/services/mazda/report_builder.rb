@@ -644,6 +644,12 @@ class Mazda::ReportBuilder
     }
   end
 
+  def display_name_for(advisor_key)
+    return '(Sin asesor)' if advisor_key.nil?
+
+    advisor_display_names[advisor_key] || advisor_key
+  end
+
   private
 
   attr_reader :account, :params
@@ -1255,11 +1261,6 @@ class Mazda::ReportBuilder
     advisor_display_names.sort.map { |normalized, display_name| { id: normalized, name: display_name } }
   end
 
-  def display_name_for(advisor_key)
-    return '(Sin asesor)' if advisor_key.nil?
-
-    advisor_display_names[advisor_key] || advisor_key
-  end
 
   def advisor_display_names
     @advisor_display_names ||= (

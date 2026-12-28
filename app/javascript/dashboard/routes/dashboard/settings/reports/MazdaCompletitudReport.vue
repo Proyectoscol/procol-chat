@@ -17,6 +17,7 @@ import MazdaDrilldownModal from './components/Mazda/MazdaDrilldownModal.vue';
 import MazdaDrilldownTable from './components/Mazda/MazdaDrilldownTable.vue';
 import MazdaIndicatorCard from './components/Mazda/MazdaIndicatorCard.vue';
 import MazdaAdvisorScoreboard from './components/Mazda/MazdaAdvisorScoreboard.vue';
+import MazdaNoteDialog from './components/Mazda/MazdaNoteDialog.vue';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
@@ -285,6 +286,22 @@ const onSelectBreakdown = ({ row }) => {
 // Lleva a Comparativa conservando los filtros actuales (viven en la barra,
 // que no se desmonta al cambiar de sección), así el asesor en el que estabas
 // llega preseleccionado y solo falta elegir con quién compararlo.
+// La nota es SOBRE un asesor, así que el botón solo aparece cuando hay uno
+// filtrado: sin eso no habría a quién asociarla.
+const noteDialog = useTemplateRef('noteDialog');
+
+const notedAdvisorKey = computed(() => {
+  const selected = lastFilters.value.advisor || [];
+  return selected.length === 1 ? selected[0] : null;
+});
+
+const notedAdvisorName = computed(
+  () =>
+    (report.value?.filter_options?.advisor || []).find(
+      option => option.id === notedAdvisorKey.value
+    )?.name || ''
+);
+
 const goToComparison = () => {
   closeDetail();
   router.push({
@@ -365,7 +382,19 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     />
   </ReportHeader>
 
-  <div v-if="activeTab.key !== 'advisorComparison'" class="flex justify-end">
+  <div
+    v-if="activeTab.key !== 'advisorComparison'"
+    class="flex justify-end gap-2"
+  >
+    <Button
+      v-if="notedAdvisorKey"
+      ghost
+      slate
+      sm
+      icon="i-lucide-sticky-note"
+      :label="t('MAZDA_REPORT.NOTES.CREATE_CTA')"
+      @click="noteDialog?.open()"
+    />
     <Button
       ghost
       slate
@@ -1354,6 +1383,14 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
       </div>
     </template>
   </div>
+
+  <MazdaNoteDialog
+    v-if="notedAdvisorKey"
+    ref="noteDialog"
+    :advisor-key="notedAdvisorKey"
+    :advisor-name="notedAdvisorName"
+    :filters="lastFilters"
+  />
 
   <MazdaDrilldownModal
     ref="drilldownModal"

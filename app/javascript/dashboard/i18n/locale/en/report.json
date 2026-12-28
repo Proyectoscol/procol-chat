@@ -710,6 +710,18 @@
       "PCT_LLENADO": "Media % llenado modelo leads",
       "TIEMPO_PRIMER_CONTACTO": "Tiempo promedio primer contacto (min)"
     },
+    "NOTES": {
+      "CREATE_CTA": "Crear nota",
+      "DIALOG_TITLE": "Nota de seguimiento · {advisor}",
+      "SNAPSHOT_HINT": "Se guardarán las cifras que ves ahora con estos filtros, para poder compararlas en la fecha de revisión.",
+      "BODY_LABEL": "Qué tiene que cambiar",
+      "BODY_PLACEHOLDER": "Ej. Subir la tasa de seguros en entregas",
+      "REVIEW_ON_LABEL": "Volver a revisar el",
+      "REVIEW_ON_HINT": "En esa fecha se compara contra el periodo equivalente.",
+      "SAVE": "Guardar nota",
+      "CREATED": "Nota creada",
+      "CREATE_ERROR": "No se pudo crear la nota"
+    },
     "SCOREBOARD": {
       "COMPARE_CTA": "Comparar asesores",
       "PICK": "Comparar asesores",

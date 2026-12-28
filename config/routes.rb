@@ -72,6 +72,7 @@ Rails.application.routes.draw do
               get :latest, on: :collection
             end
             resources :data_quality_flags, only: [:index, :update]
+            resources :advisor_notes, only: [:index, :show, :create]
             resource :report, only: [:show], controller: :reports do
               get :drilldown, on: :collection
             end
