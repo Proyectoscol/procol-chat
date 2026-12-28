@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_25_230000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_28_120000) do
   # These extensions should be enabled to support this database
   enable_extension "btree_gist"
   enable_extension "pg_stat_statements"
@@ -2060,6 +2060,28 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_25_230000) do
     t.index ["account_id"], name: "index_macros_on_account_id"
   end
 
+  create_table "mazda_advisor_notes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "author_id", null: false
+    t.bigint "parent_note_id"
+    t.string "advisor_name_normalized", null: false
+    t.string "advisor_name", null: false
+    t.string "city"
+    t.text "body", null: false
+    t.jsonb "filters", default: {}, null: false
+    t.jsonb "snapshot", default: {}, null: false
+    t.date "review_on", null: false
+    t.string "status", default: "pending", null: false
+    t.string "outcome"
+    t.datetime "reviewed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "advisor_name_normalized"], name: "idx_mazda_notes_on_account_and_advisor"
+    t.index ["account_id", "status", "review_on"], name: "idx_mazda_notes_on_account_status_review"
+    t.index ["account_id"], name: "index_mazda_advisor_notes_on_account_id"
+    t.index ["parent_note_id"], name: "index_mazda_advisor_notes_on_parent_note_id"
+  end
+
   create_table "mazda_app_builds", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.string "platform", null: false
@@ -2857,6 +2879,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_25_230000) do
   add_foreign_key "import_whatsapp_chat_batches", "inboxes", on_delete: :cascade
   add_foreign_key "import_whatsapp_chat_batches", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "mazda_advisor_notes", "accounts", on_delete: :cascade
   add_foreign_key "mazda_app_builds", "accounts", on_delete: :cascade
   add_foreign_key "mazda_app_builds", "users", column: "uploaded_by_id", on_delete: :nullify
   add_foreign_key "mazda_client_logs", "accounts", on_delete: :cascade

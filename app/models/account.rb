@@ -81,6 +81,7 @@ class Account < ApplicationRecord
   has_many :mazda_leads, dependent: :destroy_async
   has_many :mazda_client_logs, dependent: :destroy_async
   has_many :mazda_report_snapshots, dependent: :destroy_async
+  has_many :mazda_advisor_notes, dependent: :destroy_async
   has_many :mazda_app_builds, dependent: :destroy_async
   has_many :mazda_data_quality_flags, dependent: :destroy_async
   has_many :categories, dependent: :destroy_async, class_name: '::Category'
