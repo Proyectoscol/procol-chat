@@ -80,7 +80,7 @@ class SuperAdmin::AppConfigsController < SuperAdmin::ApplicationController
       # Enterprise::SuperAdmin::AppConfigsController, pero ese delega aquí
       # cuando el plan es community y sin esta entrada los tres logos y el
       # nombre de la instalación no eran editables en ningún sitio.
-      'custom_branding' => %w[INSTALLATION_NAME BRAND_NAME LOGO_THUMBNAIL LOGO LOGO_DARK BRAND_URL]
+      'custom_branding' => %w[INSTALLATION_NAME BRAND_NAME LOGO_THUMBNAIL LOGO_THUMBNAIL_DARK LOGO LOGO_DARK BRAND_URL]
     }
 
     @allowed_configs = mapping.fetch(@config, general_configs)

@@ -1,17 +1,37 @@
 <script setup>
-import { useAttrs } from 'vue';
+import { computed, useAttrs } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 
 const attrs = useAttrs();
 const globalConfig = useMapGetter('globalConfig/get');
+
+// Este logo vive en huecos cuadrados del sidebar (16 y 28 px), así que su
+// variante oscura es el thumbnail oscuro, no LOGO_DARK: ese es el apaisado
+// de ~4.4:1 del login y aquí saldría deformado.
+//
+// Si no se ha subido uno oscuro se reusa el claro, para no dejar el hueco
+// vacío. Puede no leerse sobre fondo oscuro, y eso lo resuelve el
+// administrador subiéndolo desde Super Admin.
+const darkThumbnail = computed(
+  () => globalConfig.value.logoThumbnailDark || globalConfig.value.logoThumbnail
+);
 </script>
 
 <template>
-  <img
-    v-if="globalConfig.logoThumbnail"
-    v-bind="attrs"
-    :src="globalConfig.logoThumbnail"
-  />
+  <template v-if="globalConfig.logoThumbnail">
+    <img
+      v-bind="attrs"
+      :src="globalConfig.logoThumbnail"
+      :alt="globalConfig.installationName"
+      class="dark:hidden"
+    />
+    <img
+      v-bind="attrs"
+      :src="darkThumbnail"
+      :alt="globalConfig.installationName"
+      class="hidden dark:block"
+    />
+  </template>
   <svg
     v-else
     v-once
