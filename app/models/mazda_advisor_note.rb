@@ -63,11 +63,50 @@ class MazdaAdvisorNote < ApplicationRecord
     where(city: cities)
   }
 
+  # Periodo contra el que se compara al revisar. Se deduce de la FORMA de la
+  # ventana guardada, no del preset: el preset puede no haber llegado desde
+  # la UI, pero las fechas siempre están.
+  #
+  # Si el rango es un mes natural completo, avanza al mes natural siguiente
+  # (noviembre -> diciembre, con sus 31 días). Si no, se desplaza su misma
+  # longitud hacia adelante. Así "mes anterior" se comporta como espera
+  # cualquiera sin tener que preguntar nada al crear la nota.
+  def next_period
+    from = parse_date(filters['since'])
+    to = parse_date(filters['until'])
+    return nil if from.nil? || to.nil?
+
+    return whole_month_after(from) if from == from.beginning_of_month && to == from.end_of_month
+
+    length = (to - from).to_i + 1
+    { since: (to + 1).to_s, until: (to + length).to_s }
+  end
+
+  # Filtros con los que se recalcula: los mismos de la nota pero sobre el
+  # periodo siguiente.
+  def comparison_filters
+    period = next_period
+    return nil if period.nil?
+
+    filters.slice('city', 'advisor').symbolize_keys.merge(period)
+  end
+
   def reviewed?
     status == 'reviewed'
   end
 
   private
+
+  def whole_month_after(from)
+    nxt = from.next_month
+    { since: nxt.beginning_of_month.to_s, until: nxt.end_of_month.to_s }
+  end
+
+  def parse_date(value)
+    value.present? ? Date.parse(value.to_s) : nil
+  rescue Date::Error
+    nil
+  end
 
   def outcome_only_when_reviewed
     return if outcome.blank? || reviewed?

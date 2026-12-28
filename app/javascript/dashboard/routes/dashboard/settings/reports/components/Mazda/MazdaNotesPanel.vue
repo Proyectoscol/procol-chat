@@ -1,6 +1,9 @@
 <script setup>
-import { computed } from 'vue';
+import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
+import Button from 'dashboard/components-next/button/Button.vue';
+import mazdaAdvisorNotesAPI from 'dashboard/api/mazda/advisorNotes';
 
 // Histórico de notas de seguimiento. Las vencidas van arriba porque son las
 // únicas que piden acción hoy; las revisadas se hunden al final para que no
@@ -10,7 +13,62 @@ const props = defineProps({
   isLoading: { type: Boolean, default: false },
 });
 
+const emit = defineEmits(['reviewed']);
+
 const { t } = useI18n();
+
+// Nota abierta para revisar. La comparación se pide al abrirla, no al cargar
+// el panel: recalcular el periodo siguiente de cada nota de golpe sería una
+// consulta por nota para datos que casi nunca se miran todos a la vez.
+const openNote = ref(null);
+const comparison = ref(null);
+const busy = ref(false);
+
+const toggleReview = async note => {
+  if (openNote.value === note.id) {
+    openNote.value = null;
+    return;
+  }
+  openNote.value = note.id;
+  comparison.value = null;
+  busy.value = true;
+  try {
+    const { data } = await mazdaAdvisorNotesAPI.show(note.id);
+    comparison.value = data.comparison;
+  } catch (error) {
+    useAlert(t('MAZDA_REPORT.NOTES.LOAD_ERROR'));
+  } finally {
+    busy.value = false;
+  }
+};
+
+const closeWith = async (note, outcome) => {
+  busy.value = true;
+  try {
+    await mazdaAdvisorNotesAPI.review(note.id, outcome);
+    useAlert(t('MAZDA_REPORT.NOTES.REVIEWED_OK'));
+    openNote.value = null;
+    emit('reviewed');
+  } catch (error) {
+    useAlert(t('MAZDA_REPORT.NOTES.REVIEW_ERROR'));
+  } finally {
+    busy.value = false;
+  }
+};
+
+// Solo los indicadores que cambiaron o que la nota congeló con valor: listar
+// los doce con ceros a ambos lados esconde lo que de verdad se movió.
+const comparedRows = computed(() => {
+  if (!comparison.value) return [];
+  const note = props.notes.find(n => n.id === openNote.value);
+  return Object.entries(note?.snapshot || {})
+    .map(([key, before]) => ({
+      key,
+      before,
+      after: comparison.value.values[key],
+    }))
+    .filter(row => row.before !== null || row.after !== null);
+});
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -97,6 +155,93 @@ const cardTitle = key => t(`MAZDA_REPORT.CARDS.TITLES.${key}`);
           >
             {{ cardTitle(key) }}: {{ value }}
           </span>
+        </div>
+
+        <div v-if="note.status === 'pending'" class="flex">
+          <Button
+            ghost
+            slate
+            xs
+            icon="i-lucide-git-compare"
+            :label="t('MAZDA_REPORT.NOTES.COMPARE_CTA')"
+            @click="toggleReview(note)"
+          />
+        </div>
+
+        <div
+          v-if="openNote === note.id && comparison"
+          class="flex flex-col gap-3 border-t border-n-weak pt-3"
+        >
+          <span class="text-xs text-n-slate-10">
+            {{
+              t('MAZDA_REPORT.NOTES.PERIOD', {
+                since: formatDate(comparison.filters.since),
+                until: formatDate(comparison.filters.until),
+              })
+            }}
+          </span>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead>
+                <tr class="text-left uppercase text-n-slate-10">
+                  <th class="py-1 pe-2">
+                    {{ t('MAZDA_REPORT.NOTES.INDICATOR') }}
+                  </th>
+                  <th class="py-1 px-2 text-right">
+                    {{ t('MAZDA_REPORT.NOTES.BEFORE') }}
+                  </th>
+                  <th class="py-1 px-2 text-right">
+                    {{ t('MAZDA_REPORT.NOTES.AFTER') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="row in comparedRows"
+                  :key="row.key"
+                  class="border-t border-n-weak"
+                >
+                  <td class="py-1 pe-2 text-n-slate-12">
+                    {{ cardTitle(row.key) }}
+                  </td>
+                  <td class="py-1 px-2 text-right tabular-nums text-n-slate-11">
+                    {{ row.before ?? '-' }}
+                  </td>
+                  <td class="py-1 px-2 text-right tabular-nums text-n-slate-12">
+                    {{ row.after ?? '-' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-n-slate-10">
+              {{ t('MAZDA_REPORT.NOTES.CLOSE_AS') }}
+            </span>
+            <Button
+              xs
+              slate
+              :disabled="busy"
+              :label="t('MAZDA_REPORT.NOTES.IMPROVED')"
+              @click="closeWith(note, 'improved')"
+            />
+            <Button
+              xs
+              ghost
+              slate
+              :disabled="busy"
+              :label="t('MAZDA_REPORT.NOTES.WORSENED')"
+              @click="closeWith(note, 'worsened')"
+            />
+            <Button
+              xs
+              ghost
+              slate
+              :disabled="busy"
+              :label="t('MAZDA_REPORT.NOTES.NO_DATA')"
+              @click="closeWith(note, 'no_data')"
+            />
+          </div>
         </div>
 
         <span class="text-xs text-n-slate-10">

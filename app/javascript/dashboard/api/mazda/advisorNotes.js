@@ -12,6 +12,10 @@ class MazdaAdvisorNotesAPI extends ApiClient {
     return axios.post(this.url, payload);
   }
 
+  review(id, outcome) {
+    return axios.patch(`${this.url}/${id}/review`, { outcome });
+  }
+
   listForAdvisor(advisor) {
     return axios.get(this.url, { params: { advisor } });
   }

@@ -1238,7 +1238,11 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
 
     <!-- SALESFORCE EN VIVO -->
     <template v-else-if="activeTab.key === 'notes'">
-      <MazdaNotesPanel :notes="notes" :is-loading="notesLoading" />
+      <MazdaNotesPanel
+        :notes="notes"
+        :is-loading="notesLoading"
+        @reviewed="fetchNotes"
+      />
     </template>
 
     <template v-else-if="activeTab.key === 'live'">

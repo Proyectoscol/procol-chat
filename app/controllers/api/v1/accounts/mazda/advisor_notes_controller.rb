@@ -1,5 +1,5 @@
 class Api::V1::Accounts::Mazda::AdvisorNotesController < Api::V1::Accounts::BaseController
-  before_action :set_note, only: [:show]
+  before_action :set_note, only: [:show, :review]
 
   def index
     @notes = policy_scope(MazdaAdvisorNote.where(account: Current.account))
@@ -9,6 +9,18 @@ class Api::V1::Accounts::Mazda::AdvisorNotesController < Api::V1::Accounts::Base
   end
 
   def show
+    render json: serialize(@note).merge('comparison' => comparison_for(@note))
+  end
+
+  # Cierra la nota con el resultado. El outcome lo decide quien revisa, no el
+  # sistema: una caída puede deberse a vacaciones o a un mes con menos
+  # entregas, y eso solo lo sabe quien habló con la persona.
+  def review
+    authorize(@note, :review?, policy_class: Mazda::AdvisorNotePolicy)
+
+    @note.assign_attributes(status: 'reviewed', reviewed_at: Time.current, outcome: params.require(:outcome))
+    return render json: { error: @note.errors.full_messages.join(', ') }, status: :unprocessable_entity unless @note.save
+
     render json: serialize(@note)
   end
 
@@ -22,6 +34,17 @@ class Api::V1::Accounts::Mazda::AdvisorNotesController < Api::V1::Accounts::Base
   end
 
   private
+
+  # Recalcula los mismos indicadores sobre el periodo siguiente. Devuelve nil
+  # si la nota no guardó fechas: sin ventana no hay con qué comparar.
+  def comparison_for(note)
+    filters = note.comparison_filters
+    return nil if filters.blank?
+
+    builder = Mazda::ReportBuilder.new(Current.account, filters)
+    { 'filters' => filters,
+      'values' => builder.dashboard_cards.to_h { |card| [card[:key], card[:value]] } }
+  end
 
   def set_note
     @note = policy_scope(MazdaAdvisorNote.where(account: Current.account)).find(params[:id])
