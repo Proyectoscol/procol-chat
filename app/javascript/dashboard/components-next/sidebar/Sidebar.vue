@@ -1047,14 +1047,22 @@ const customMenuItemsToInsert = computed(() =>
     }))
 );
 
-const { isFocusedMode, exitFocusedMode } = useMazdaFocusedMode();
+const { isFocusedMode, exitFocusedMode, overdueNotesCount } =
+  useMazdaFocusedMode();
 
 // En modo dedicado el sidebar se vacía y deja solo las secciones del
 // informe, sin encabezado de grupo: el título ya lo pone la cabecera.
 const focusedMenuItems = computed(() =>
   MAZDA_COMPLETITUD_TABS.map(tab => ({
     name: `Reports Completitud ${tab.key}`,
-    label: t(tab.labelKey),
+    // El contador de vencidas va en la etiqueta y no como badge: en modo
+    // dedicado estos items se pintan con SidebarGroup, que resuelve su badge
+    // por un getter de Vuex, y montar un getter solo para esto sería
+    // desproporcionado.
+    label:
+      tab.key === 'notes' && overdueNotesCount.value
+        ? `${t(tab.labelKey)} (${overdueNotesCount.value})`
+        : t(tab.labelKey),
     icon: tab.icon,
     to: accountScopedRoute(tab.routeName),
     activeOn: [tab.routeName],

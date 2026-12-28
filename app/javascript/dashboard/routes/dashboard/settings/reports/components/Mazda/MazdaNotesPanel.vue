@@ -13,7 +13,7 @@ const props = defineProps({
   isLoading: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['reviewed']);
+const emit = defineEmits(['reviewed', 'chain']);
 
 const { t } = useI18n();
 
@@ -49,6 +49,9 @@ const closeWith = async (note, outcome) => {
     useAlert(t('MAZDA_REPORT.NOTES.REVIEWED_OK'));
     openNote.value = null;
     emit('reviewed');
+    // Se ofrece encadenar en el momento en que la conversación está fresca,
+    // no como un botón suelto que nadie encontraría después.
+    emit('chain', note);
   } catch (error) {
     useAlert(t('MAZDA_REPORT.NOTES.REVIEW_ERROR'));
   } finally {

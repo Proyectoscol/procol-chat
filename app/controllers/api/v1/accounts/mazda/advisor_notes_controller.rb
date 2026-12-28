@@ -76,7 +76,7 @@ class Api::V1::Accounts::Mazda::AdvisorNotesController < Api::V1::Accounts::Base
       advisor_name_normalized: advisor_key,
       advisor_name: builder.display_name_for(advisor_key),
       city: Array(params[:filters]&.dig(:city)).reject(&:blank?).first,
-      filters: snapshot_filters.merge(preset: params[:preset]).compact,
+      filters: snapshot_filters,
       snapshot: builder.dashboard_cards.to_h { |card| [card[:key], card[:value]] }
     }
   end

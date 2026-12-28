@@ -13,7 +13,8 @@ const props = defineProps({
   advisorKey: { type: String, default: '' },
   advisorName: { type: String, default: '' },
   filters: { type: Object, default: () => ({}) },
-  preset: { type: String, default: '' },
+  // Nota de la que ésta es seguimiento, al encadenar tras una revisión.
+  parentNoteId: { type: Number, default: null },
 });
 
 const emit = defineEmits(['created']);
@@ -44,7 +45,7 @@ const save = async () => {
       advisor: props.advisorKey,
       body: body.value.trim(),
       review_on: reviewOn.value,
-      preset: props.preset || undefined,
+      parent_note_id: props.parentNoteId || undefined,
       filters: props.filters,
     });
     useAlert(t('MAZDA_REPORT.NOTES.CREATED'));

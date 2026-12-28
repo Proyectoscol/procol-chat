@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { setColorTheme } from 'dashboard/helper/themeHelper';
 import { frontendURL } from 'dashboard/helper/URLHelper';
@@ -16,6 +16,11 @@ import { MAZDA_COMPLETITUD_ROUTE_NAMES } from 'dashboard/routes/dashboard/settin
 // fuera del composable porque debe sobrevivir a que el sidebar se
 // desmonte y se vuelva a montar durante la navegación.
 let lastRouteOutside = null;
+
+// Notas vencidas, para el contador del panel lateral. Vive fuera del
+// composable porque el sidebar y el panel de notas son componentes
+// distintos: el panel lo actualiza al cargar y el sidebar solo lo lee.
+const overdueNotesCount = ref(0);
 
 const isDarkBodyClass = () => document.body.classList.contains('dark');
 
@@ -65,5 +70,5 @@ export function useMazdaFocusedMode() {
     router.push(lastRouteOutside || fallback);
   };
 
-  return { isFocusedMode, exitFocusedMode };
+  return { isFocusedMode, exitFocusedMode, overdueNotesCount };
 }

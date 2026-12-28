@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, useTemplateRef } from 'vue';
+import { ref, computed, watch, nextTick, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -20,6 +20,7 @@ import MazdaAdvisorScoreboard from './components/Mazda/MazdaAdvisorScoreboard.vu
 import MazdaNoteDialog from './components/Mazda/MazdaNoteDialog.vue';
 import MazdaNotesPanel from './components/Mazda/MazdaNotesPanel.vue';
 import mazdaAdvisorNotesAPI from 'dashboard/api/mazda/advisorNotes';
+import { useMazdaFocusedMode } from 'dashboard/composables/useMazdaFocusedMode';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
@@ -290,14 +291,29 @@ const onSelectBreakdown = ({ row }) => {
 // llega preseleccionado y solo falta elegir con quién compararlo.
 // La nota es SOBRE un asesor, así que el botón solo aparece cuando hay uno
 // filtrado: sin eso no habría a quién asociarla.
+const { overdueNotesCount } = useMazdaFocusedMode();
+const followUpDialog = useTemplateRef('followUpDialog');
 const notes = ref([]);
+const followUpOf = ref(null);
 const notesLoading = ref(false);
+
+// Al cerrar una nota se abre el diálogo ya apuntando al mismo asesor y
+// enlazado a la que se acaba de revisar, para que el historial quede como
+// una cadena y no como notas sueltas.
+const startFollowUp = note => {
+  followUpOf.value = note;
+  nextTick(() => followUpDialog.value?.open());
+};
 
 const fetchNotes = async () => {
   notesLoading.value = true;
   try {
     const { data } = await mazdaAdvisorNotesAPI.get();
     notes.value = data;
+    const today = new Date().toISOString().slice(0, 10);
+    overdueNotesCount.value = data.filter(
+      note => note.status === 'pending' && note.review_on <= today
+    ).length;
   } catch (error) {
     useAlert(t('MAZDA_REPORT.NOTES.LOAD_ERROR'));
   } finally {
@@ -1242,6 +1258,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
         :notes="notes"
         :is-loading="notesLoading"
         @reviewed="fetchNotes"
+        @chain="startFollowUp"
       />
     </template>
 
@@ -1426,6 +1443,16 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     :advisor-key="notedAdvisorKey"
     :advisor-name="notedAdvisorName"
     :filters="lastFilters"
+    @created="fetchNotes"
+  />
+
+  <MazdaNoteDialog
+    v-if="followUpOf"
+    ref="followUpDialog"
+    :advisor-key="followUpOf.advisor_name_normalized"
+    :advisor-name="followUpOf.advisor_name"
+    :filters="followUpOf.filters"
+    :parent-note-id="followUpOf.id"
     @created="fetchNotes"
   />
 
