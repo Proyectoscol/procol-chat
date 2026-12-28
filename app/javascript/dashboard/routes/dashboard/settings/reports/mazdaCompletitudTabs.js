@@ -57,6 +57,16 @@ export const MAZDA_COMPLETITUD_TABS = [
     // después (ver MAZDA_REPORT.LIVE.DESCRIPTION).
     hideDateRange: true,
   },
+  {
+    key: 'notes',
+    icon: 'i-lucide-sticky-note',
+    routeName: 'mazda_completitud_notes',
+    path: 'completitud/notas',
+    labelKey: 'MAZDA_REPORT.TABS.NOTES',
+    // Las notas son un histórico propio, no una foto del rango elegido
+    // arriba: la fecha de cada una ya quedó congelada al crearla.
+    hideDateRange: true,
+  },
 ];
 
 export const MAZDA_COMPLETITUD_ROUTE_NAMES = MAZDA_COMPLETITUD_TABS.map(

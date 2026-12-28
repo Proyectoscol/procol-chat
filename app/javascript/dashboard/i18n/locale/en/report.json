@@ -686,7 +686,8 @@
       "ADVISORS": "Asesores",
       "ADVISOR_COMPARISON": "Comparativa",
       "OPPORTUNITIES": "Completitud",
-      "LIVE": "MSI - NPS"
+      "LIVE": "MSI - NPS",
+      "NOTES": "Notas"
     },
     "LIVE": {
       "DESCRIPTION": "Datos de la corrida del {date} — no responden al rango de fechas (Salesforce ya los pre-calculó para ese momento), pero sí a los filtros de Ciudad, Asesor, Línea y Versión.",
@@ -712,6 +713,16 @@
     },
     "NOTES": {
       "CREATE_CTA": "Crear nota",
+      "PANEL_TITLE": "Notas de seguimiento",
+      "EMPTY": "Todavía no hay notas. Entra a un asesor y pulsa «Crear nota».",
+      "OVERDUE": "Vencidas",
+      "UPCOMING": "Próximas",
+      "DONE": "Revisadas",
+      "REVIEW_ON": "Revisar el",
+      "AUTHOR": "Escrita por {author} el {date}",
+      "SNAPSHOT_AT": "Cifras congeladas",
+      "ALL_ADVISORS": "Todo el equipo",
+      "LOAD_ERROR": "No se pudieron cargar las notas",
       "DIALOG_TITLE": "Nota de seguimiento · {advisor}",
       "SNAPSHOT_HINT": "Se guardarán las cifras que ves ahora con estos filtros, para poder compararlas en la fecha de revisión.",
       "BODY_LABEL": "Qué tiene que cambiar",

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, useTemplateRef } from 'vue';
+import { ref, computed, watch, useTemplateRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -18,6 +18,8 @@ import MazdaDrilldownTable from './components/Mazda/MazdaDrilldownTable.vue';
 import MazdaIndicatorCard from './components/Mazda/MazdaIndicatorCard.vue';
 import MazdaAdvisorScoreboard from './components/Mazda/MazdaAdvisorScoreboard.vue';
 import MazdaNoteDialog from './components/Mazda/MazdaNoteDialog.vue';
+import MazdaNotesPanel from './components/Mazda/MazdaNotesPanel.vue';
+import mazdaAdvisorNotesAPI from 'dashboard/api/mazda/advisorNotes';
 import mazdaReportsAPI from 'dashboard/api/mazda/reports';
 import { MAZDA_COMPLETITUD_TABS } from './mazdaCompletitudTabs';
 import mazdaImportBatchesAPI from 'dashboard/api/mazda/importBatches';
@@ -288,6 +290,31 @@ const onSelectBreakdown = ({ row }) => {
 // llega preseleccionado y solo falta elegir con quién compararlo.
 // La nota es SOBRE un asesor, así que el botón solo aparece cuando hay uno
 // filtrado: sin eso no habría a quién asociarla.
+const notes = ref([]);
+const notesLoading = ref(false);
+
+const fetchNotes = async () => {
+  notesLoading.value = true;
+  try {
+    const { data } = await mazdaAdvisorNotesAPI.get();
+    notes.value = data;
+  } catch (error) {
+    useAlert(t('MAZDA_REPORT.NOTES.LOAD_ERROR'));
+  } finally {
+    notesLoading.value = false;
+  }
+};
+
+// Se recargan al entrar a la sección y tras crear una, no en cada petición
+// del informe: son un histórico propio y no dependen del rango de arriba.
+watch(
+  () => activeTab.value.key,
+  key => {
+    if (key === 'notes') fetchNotes();
+  },
+  { immediate: true }
+);
+
 const noteDialog = useTemplateRef('noteDialog');
 
 const notedAdvisorKey = computed(() => {
@@ -383,7 +410,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
   </ReportHeader>
 
   <div
-    v-if="activeTab.key !== 'advisorComparison'"
+    v-if="!['advisorComparison', 'notes'].includes(activeTab.key)"
     class="flex justify-end gap-2"
   >
     <Button
@@ -406,6 +433,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
   </div>
 
   <MazdaFilterBar
+    v-show="activeTab.key !== 'notes'"
     ref="filterBar"
     :filter-options="report?.filter_options || {}"
     :locked-scope="report?.filter_scope || {}"
@@ -1209,6 +1237,10 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     </template>
 
     <!-- SALESFORCE EN VIVO -->
+    <template v-else-if="activeTab.key === 'notes'">
+      <MazdaNotesPanel :notes="notes" :is-loading="notesLoading" />
+    </template>
+
     <template v-else-if="activeTab.key === 'live'">
       <p class="text-sm text-n-slate-11">
         {{ t('MAZDA_REPORT.LIVE.DESCRIPTION', { date: liveRunAtLabel }) }}
@@ -1390,6 +1422,7 @@ const onDrilldown = async ({ source, dimensions, title, scope = 'all' }) => {
     :advisor-key="notedAdvisorKey"
     :advisor-name="notedAdvisorName"
     :filters="lastFilters"
+    @created="fetchNotes"
   />
 
   <MazdaDrilldownModal
